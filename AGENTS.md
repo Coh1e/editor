@@ -1,12 +1,47 @@
 # AGENTS.md
 
-Windows 原生 Markdown 编辑器：纯 C11 + Win32 + Direct2D/DirectWrite，自绘、按需重绘。自用为主。
+xie 是 Windows 原生 Markdown 写作工具。重写按 [SPEC.md](SPEC.md) §8 推进，先做独立 TUI，
+GUI 暂停开发。当前仓库仍构建旧版 GUI。不得把规划中的接口、命令或性能预算当成已有结果。
 
-- 设计与验收：`SPEC.md`
-- 术语：`GLOSSARY.md`（改代码时用这里的词，别造近义词）
-- 决策与理由：`docs/adr/`（改这些决定要写新 ADR，不要静默推翻）
+## 文档与迁移
 
-## 构建与验证
+- 项目只维护三份主文档。`SPEC.md` 定义产品、术语、架构、决策理由和验收。
+  本文定义工程约束和工作流程。[README.md](README.md) 说明可用版本的构建、运行、配置和快捷键。
+- 改动行为或架构时在 SPEC 对应章节更新规则、理由和验收场景。平台行为依赖实测时记录环境、
+  试验结果和取舍。沿用规格术语，不另建术语表、ADR、计划或交接文档。
+- 旧版归档标签 `legacy-gui` 指向 `c9ddd2a`，包含旧 GUI、Core、测试及历史文档。
+  旧代码注释中的 GLOSSARY、ADR 和手工清单按该版本查阅，例如 `git show legacy-gui:GLOSSARY.md`。
+  逐模块评估代码和测试，保留有效的回归场景。无需让新 Core 兼容旧 GUI，不维护第二套旧工程。
+- 产品行为以 SPEC 为准，当前能否运行以源码、CMake 和实际验证为准。交付功能时同步 README，
+  不提前公布尚未实现的安装步骤、参数或配置项。
+
+## 工程边界
+
+- 使用 C11 和 CMake。依赖仅用 C，优先静态链接或随仓库提供源码，保留第三方许可证。
+  检查 Tree-sitter 语言解析器及外部扫描器，禁止 C++、Rust 翻译单元。Markdown 基础解析器待 M0 验证。
+- 目标目录按实际需要建立。`src/app/` 负责启动装配，`src/core/` 持有编辑与文档语义，
+  `src/tui/` 负责终端输入、测量、布局与绘制，`src/platform/` 提供系统能力。共享内容处理属于
+  Core 层。由 TUI 真实需求驱动接口，不为暂停的 GUI 预建空模块。
+- Core 必须可无头测试，禁止直接依赖平台 API、`windows.h`、COM 头或终端头。
+  逻辑位置用 UTF-8 源码字节偏移，显示文本偏移、终端单元格和像素坐标不能直接代用。
+- 主线程独占文档写入。耗时任务使用版本化快照，应用结果前校验文档身份与版本。
+  合并或取消过期任务，避免按键复制全文。事件驱动、按需重绘，空闲休眠。
+- 工具和新增检查走 CMake target。不要新增检查用 PowerShell 脚本，也不向现有
+  `check.ps1`、`commit.ps1`、`push.ps1` 添加检查逻辑。
+
+## 代码与测试
+
+- 优先按唯一文本锚点定点修改，检查 diff，避免无关重写。调用限长 API 时解释容量上限或分批读取。
+- 为每条断言给出会失败的输入。先验证对象存在，避免空集合跳过检查或辅助函数顺带修复被测状态。
+  新增测试接口时用变异验证确认断言覆盖目标路径。依赖时间或执行顺序的测试注入时钟或调度顺序。
+- 按 SPEC §7 分开验证 Core、TUI 和未来 GUI。保留无头 fuzz 与资源检查，真实终端另验中文输入、
+  软换行、选区、缩放、快捷键、图形降级和退出恢复。旧 GUI 的截图、基准和组合测试不能证明 TUI 达标。
+- 改动按键、布局、绘制或索引路径时提供同环境的前后测量，区分提交输出与实际显示延迟。
+  标注未运行、跳过和未达标项。M0 先验证技术选择和测量方法。
+
+## 当前构建与验证
+
+以下命令对应迁移前的 Win32 GUI 和现有 Core。迁移目标时同步更新命令和 CI。
 
 要求 `gcc` / `mingw32-make` / `cmake` 在 PATH 上（Scoop 的 `mingw-winlibs` 会把它们加进用户 PATH）。
 **每个工具调用都是新进程**，直接调 `cmake` / `gcc` 前先刷新 PATH（`tools/check.ps1` 自己会从
@@ -24,16 +59,15 @@ cmake --build build
 cmd /c "build\xie.exe --smoke"   # 无窗口自检；GUI 子系统用 cmd 取真实退出码
 ```
 
-**只有一个构建目录 `build`**：`tools/check.ps1` 用同一个 preset 构建它，所以 `build\xie.exe`
-永远是最新通过门禁的二进制；没有第二个 build 目录可以选错。
+**只有一个构建目录 `build`**：`tools/check.ps1` 用同一个 preset 构建它。运行前确认本次构建与检查成功。
 
 默认构建会顺带跑 `utf8-check`：源码被外部工具改坏编码时，下一次 `cmake --build build` 就红，
 不用等门禁。
 
-窗口类行为只能人工验证，清单在 `test/manual.md`。`--shot` 只覆盖自绘内容；
+窗口类行为需人工验证，用 `git show legacy-gui:test/manual.md` 查看旧版清单。`--shot` 只覆盖自绘内容；
 原生菜单 / 对话框 / IME 候选框可以用 `visual-probe` skill 截真实窗口作为证据。
 
-## 验证入口
+### 检查、评审与交付
 
 - `tools/check.ps1` —— 构建 + 编码/格式/死 API 检查 + `ctest` core + `--smoke`；不带参数还会跑
   `--bench` 的性能/内存/冷启动预算和 30 秒无头 fuzz（`-Fast` 跳过 bench 与 fuzz）。
@@ -67,34 +101,16 @@ cmd /c "build\xie.exe --smoke"   # 无窗口自检；GUI 子系统用 cmd 取真
 - `test_core --fuzz [秒]` 是无头 core fuzz（默认 600 s）：每轮断言块表平铺、撤销回原点、
   增量索引等于重建，并检查私有内存/句柄包络。`--ime-soak [秒]` 用同样的方式压组合输入路径；
   `--startup-probe` 在真实窗口里量"进程启动 → 首帧"（含设置/树/面板/菜单），≤ 300 ms 退出 0。
-  验收数字与测法见 `SPEC.md` §3.1 与 ADR-0016。
+  以上是旧 GUI 的指标。
 - `--shot out.png <选项>` —— 把一帧渲染成 PNG。**看界面用这个，不要让人去截图**；
-  完整选项（`--file` / `--text` / `--select` / `--scroll` / `--preview` …）见 `README.md`。
-  验收截图提交到 `docs/shots/`，issue 里引这个路径。
+  参数见 `src/app/main.c` 的 `--shot` 分支。
+  临时截图放在 `build/`。旧版验收截图可用 `git ls-tree -r legacy-gui docs/shots` 查找。
   原生菜单 / 对话框 / IME 候选框不在 `--shot` 里，用 `visual-probe` skill。
-  例：`build\xie.exe --shot docs\shots\issue-7-preview-m3.png --file test\sample-m3.md --preview`
+  例：`build\xie.exe --shot build\preview.png --file test\sample-m3.md --preview`
 - `F12` 打开调试覆盖层（dpi、光标坐标、选区矩形数、IME 锚点偏移）
 
-## 硬约束
+## Issue 工作流
 
-- **只写 C**，不引入 C++ 翻译单元（ADR-0002）。第三方库只允许 C ABI 或 vendor 源码；当前依赖见 `SPEC.md` §1。
-- **工具走 CMake target**（`cmake --build build --target <name>`），不新增检查用 `.ps1` 脚本；
-  `check.ps1`、`commit.ps1`、`push.ps1` 是既有编排，不再往里加检查逻辑。
-- `src/core/` **不得 include `windows.h`** 或任何 COM 头（ADR-0003）。
-- **新的 UI 面板进 `src/ui/panels.c`**（#8 起）；`window.c` 只做消息翻译、绘制装配与既有
-  命令，不再往它里面堆面板。
-- 渲染是**按需重绘**，不要加常驻帧循环（ADR-0001）。
-
-## Agent skills
-
-### Issue tracker
-
-GitHub Issues in `Coh1e/xie`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+- 用 `gh` 管理 `Coh1e/xie` 的 GitHub Issues。创建前核对仓库。用原生子 issue 和依赖记录拆分与阻塞。
+- 分流标签沿用 `needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`。
+- 实现与原需求有差异时，在 issue 说明并同步 SPEC。关闭前说明验证结果，确认 CI 通过。
