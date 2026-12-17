@@ -603,7 +603,8 @@ int main(int argc, char **argv)
             fp) >= 0 &&
         !fclose(fp));
     CHECK(atomic_replace_file(source, name, 1));
-    CHECK(until("┼"));
+    /* The previous HTML table has the same border. Wait for the new document. */
+    CHECK(until("周末"));
     CHECK(send_keys("\r") && until("Table 1/10"));
     CHECK(send_keys("L") && until("x23/29"));
     CHECK(send_keys("l") && until("x29/29"));

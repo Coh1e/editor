@@ -3059,6 +3059,13 @@ int main(int argc, char **argv)
     sidebar_finish(&sidebar, &project);
     item = tree_selection(&sidebar.tree);
     CHECK(sidebar.tree.visible == 2 && item && !item->folder && !strcmp(item->name, "Alpha.md"));
+    /* Opening the tab can publish session metadata during the rescan.
+       Consume that notification before testing the next independent write. */
+    if (sidebar.watch && event_ready(sidebar_event(&sidebar), 0)) {
+        sidebar_finish(&sidebar, &project);
+        CHECK(sidebar.job);
+        sidebar_finish(&sidebar, &project);
+    }
     CHECK(sidebar.watch && !event_ready(sidebar_event(&sidebar), 0));
     fp = note_create("tui-picker/sub/inner/watch.md");
     CHECK(fp && !fclose(fp));

@@ -13,7 +13,16 @@ function(xie_add_git)
   set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
   # Keep libgit2's C dialect local. Its cache option otherwise changes
   # feature visibility in unrelated POSIX targets on the next configure.
-  set(CMAKE_C_EXTENSIONS OFF)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # glibc hides stat.st_mtim from libgit2's strict C11 configure probe.
+    # Retry a negative result cached by older configurations.
+    set(CMAKE_C_EXTENSIONS ON)
+    if(NOT HAVE_STRUCT_STAT_ST_MTIM)
+      unset(HAVE_STRUCT_STAT_ST_MTIM CACHE)
+    endif()
+  else()
+    set(CMAKE_C_EXTENSIONS OFF)
+  endif()
   set(BUILD_TESTS OFF)
   set(BUILD_CLI OFF)
   set(BUILD_SHARED_LIBS OFF)

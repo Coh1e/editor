@@ -355,6 +355,7 @@ int term_read(Key *k, intptr_t event, intptr_t disk, intptr_t tree, intptr_t syn
 #include <poll.h>
 #include <signal.h>
 #include <sys/ioctl.h>
+#include <sys/select.h>
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
@@ -464,8 +465,13 @@ int term_write(const char *s, size_t n)
 
 static int more(void)
 {
-    struct pollfd fd = {0, POLLIN, 0};
-    return poll(&fd, 1, 40) > 0 && (fd.revents & POLLIN);
+    /* Darwin poll can report POLLNVAL on the controlling /dev/tty
+       reopened after piped input. select supports that character device. */
+    fd_set input;
+    FD_ZERO(&input);
+    FD_SET(0, &input);
+    struct timeval timeout = {0, 40000};
+    return select(1, &input, NULL, NULL, &timeout) > 0;
 }
 
 /* Bracketed paste is one edit. Consume the complete envelope even after an

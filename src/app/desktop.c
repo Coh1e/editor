@@ -5761,6 +5761,13 @@ static bool discard_first_only(Desktop *d)
     return d->tab == d->tabs[0];
 }
 
+static void smoke_history(Desktop *d, SDL_Keycode arrow)
+{
+    SDL_Keymod mod = SDL_KMOD_ALT;
+    if (!strcmp(SDL_GetPlatform(), "macOS")) mod |= SDL_KMOD_GUI;
+    key(d, (SDL_KeyboardEvent){.key = arrow, .mod = mod});
+}
+
 static bool smoke_tabs(Desktop *d)
 {
     Tab *a = d->tab;
@@ -5809,7 +5816,7 @@ static bool smoke_tabs(Desktop *d)
     if (confirm_quit(d, discard_first_only) || d->tab != c || d->ntabs != 3 ||
         xie_undo_clean(&a->doc.history) || xie_undo_clean(&b->doc.history))
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
-    key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
+    smoke_history(d, SDLK_LEFT);
     if (d->tab != b || b->doc.text.data[0] != 'B')
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     size_t visits_before = d->visits, cursor_before = d->current;
@@ -5818,11 +5825,11 @@ static bool smoke_tabs(Desktop *d)
         d->visits != visits_before || d->current != cursor_before || d->current + 1 >= d->visits ||
         d->trail[d->current + 1].owner != c || xie_undo_clean(&b->doc.history))
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
-    key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
+    smoke_history(d, SDLK_LEFT);
     if (!paint(d) || d->tab != a || a->first != 4 || a->doc.anchor || a->doc.caret != 6 ||
         a->mode != VIEW_SOURCE || xie_undo_clean(&a->doc.history))
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
-    key(d, (SDL_KeyboardEvent){.key = SDLK_RIGHT, .mod = SDL_KMOD_ALT});
+    smoke_history(d, SDLK_RIGHT);
     if (d->tab != b || !open_doc(d, "./one/../one/a.md") || d->tab != a || d->ntabs != 3)
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_Z, .mod = SDL_KMOD_CTRL});
@@ -5864,10 +5871,10 @@ static bool smoke_tabs(Desktop *d)
     if (d->tab != a || a->doc.caret != (size_t)(strstr(links, "# 标题") - links))
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     if (!paint(d)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
-    key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
+    smoke_history(d, SDLK_LEFT);
     if (d->tab != a || a->doc.caret != strlen("[[") || !paint(d))
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
-    key(d, (SDL_KeyboardEvent){.key = SDLK_RIGHT, .mod = SDL_KMOD_ALT});
+    smoke_history(d, SDLK_RIGHT);
     if (d->tab != a || a->doc.caret != (size_t)(strstr(links, "# 标题") - links) || !paint(d))
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     follow_link(d, strstr(links, "忽略") - links);
@@ -5945,7 +5952,7 @@ static bool smoke_tabs(Desktop *d)
     key(d, (SDL_KeyboardEvent){.key = SDLK_RETURN});
     if (!selected || d->tab != selected || d->prompt)
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
-    key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
+    smoke_history(d, SDLK_LEFT);
     if (d->tab != a || !paint(d)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_G, .mod = SDL_KMOD_CTRL | SDL_KMOD_SHIFT});
     if (!d->catalog.worker || !d->graph || d->prompt != SWITCH)
@@ -6410,7 +6417,7 @@ static bool smoke_search(Desktop *d)
         d->tab->doc.anchor != strlen("second\n磁盘 [") ||
         d->tab->doc.caret != d->tab->doc.anchor + strlen("来源"))
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
-    key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
+    smoke_history(d, SDLK_LEFT);
     if (d->tab != a || xie_undo_clean(&doc->history))
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     Catalog paths = {0};
@@ -7096,7 +7103,9 @@ static bool smoke_match_pixels(Desktop *d, int x, int y, SDL_Color first, SDL_Co
 
 static bool smoke_match_colors(Desktop *d, SDL_Color first, SDL_Color second)
 {
-    return smoke_match_pixels(d, d->margin + 4, body_top(d) + 1, first, second);
+    /* Sample the left padding of the first ideograph, away from the
+       upper strokes of the macOS fallback font. */
+    return smoke_match_pixels(d, d->margin, body_top(d) + 1, first, second);
 }
 
 static bool smoke_repeat_find(Desktop *d)
