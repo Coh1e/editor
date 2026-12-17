@@ -88,9 +88,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxkbcommon-dev fonts-noto-cjk
-      - name: Apple build tool
-        if: runner.os == 'macOS'
-        run: command -v ninja || brew install ninja
       - name: Install Emscripten
         if: matrix.target == 'wasm32-unknown-emscripten'
         run: |

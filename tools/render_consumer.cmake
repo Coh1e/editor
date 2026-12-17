@@ -49,7 +49,13 @@ if(NOT EXISTS "${consumer}/CMakeCache.txt")
   if(triple MATCHES "^wasm32-")
     list(PREPEND configure emcmake)
   endif()
-  list(APPEND configure -G Ninja)
+  if(triple MATCHES "apple-darwin$")
+    # Intel runners install Ninja and Rust together in /usr/local/bin.
+    # Use the system make so the consumer can still exclude that directory.
+    list(APPEND configure -G "Unix Makefiles")
+  else()
+    list(APPEND configure -G Ninja)
+  endif()
 endif()
 execute_process(COMMAND ${configure} -S "${CMAKE_CURRENT_LIST_DIR}/.." -B "${consumer}"
   -DCMAKE_BUILD_TYPE=Release -DXIE_DESKTOP=ON -DXIE_PREBUILT=ON -DXIE_RENDER_BUNDLE:FILEPATH=
