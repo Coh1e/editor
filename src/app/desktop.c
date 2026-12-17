@@ -7089,13 +7089,27 @@ static bool smoke_match_pixels(Desktop *d, int x, int y, SDL_Color first, SDL_Co
     SDL_Surface *frame = ok ? SDL_LoadBMP(path) : NULL;
     if (!SDL_RemovePath(path) || !frame) ok = false;
     for (int i = 0; ok && i < 2; i++) {
-        SDL_Color expected = i ? second : first, actual;
+        SDL_Color expected = i ? second : first;
         if (i) y += d->step;
-        ok = SDL_ReadSurfacePixel(frame, x, y, &actual.r, &actual.g, &actual.b, &actual.a) &&
-             actual.r == expected.r && actual.g == expected.g && actual.b == expected.b;
-        if (!ok)
-            SDL_SetError("Search at %d,%d: got %u,%u,%u expected %u,%u,%u (step %d)", x, y,
-                         actual.r, actual.g, actual.b, expected.r, expected.g, expected.b, d->step);
+        /* The first glyph can cover any one sample, including the top left
+           on macOS. Require a substantial patch of the exact background
+           inside the first character, excluding the row separator. */
+        int hits = 0, height = d->step - 2;
+        for (int dy = 0; ok && dy < height; dy++) {
+            for (int dx = 0; dx < 8; dx++) {
+                SDL_Color actual;
+                if (!SDL_ReadSurfacePixel(frame, x + dx, y + dy, &actual.r, &actual.g, &actual.b,
+                                          &actual.a)) {
+                    ok = false;
+                    break;
+                }
+                if (actual.r == expected.r && actual.g == expected.g && actual.b == expected.b)
+                    hits++;
+            }
+        }
+        if (ok && (height <= 0 || hits < 2 * height))
+            ok = SDL_SetError("Search at %d,%d: %d/%d pixels match %u,%u,%u", x, y, hits,
+                              8 * height, expected.r, expected.g, expected.b);
     }
     SDL_DestroySurface(frame);
     return ok;
@@ -7103,8 +7117,6 @@ static bool smoke_match_pixels(Desktop *d, int x, int y, SDL_Color first, SDL_Co
 
 static bool smoke_match_colors(Desktop *d, SDL_Color first, SDL_Color second)
 {
-    /* Sample the left padding of the first ideograph, away from the
-       upper strokes of the macOS fallback font. */
     return smoke_match_pixels(d, d->margin, body_top(d) + 1, first, second);
 }
 
