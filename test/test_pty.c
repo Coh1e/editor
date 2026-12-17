@@ -86,6 +86,10 @@ static int receive(const char *want)
         if (strstr(bytes, want)) return 1;
     }
     fprintf(stderr, "Missing %s in %zu bytes\n", want, end);
+    /* Keep the final frame readable without emitting terminal controls in CI. */
+    for (size_t i = end > 3000 ? end - 3000 : 0; i < end; i++)
+        fputc((unsigned char)bytes[i] < 32 ? '.' : bytes[i], stderr);
+    fputc('\n', stderr);
     return 0;
 }
 

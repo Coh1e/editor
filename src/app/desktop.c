@@ -5764,137 +5764,164 @@ static bool discard_first_only(Desktop *d)
 static bool smoke_tabs(Desktop *d)
 {
     Tab *a = d->tab;
-    if (!a || !a->path || d->ntabs != 1 || d->count < 24) return false;
+    if (!a || !a->path || d->ntabs != 1 || d->count < 24)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     if (!check_refs(d, SDLK_B, 1) || !d->choices[0].ref || d->choices[0].ref->line != 2 ||
         !strstr(d->choices[0].ref->context, "磁盘"))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_ESCAPE});
     edit_move(&a->doc, 0, 0);
-    if (edit_replace(&a->doc, "草稿", 100)) return false;
+    if (edit_replace(&a->doc, "草稿", 100))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     edit_move(&a->doc, 0, 0);
     edit_move(&a->doc, 6, 1);
     a->first = 4;
     a->mode = VIEW_SOURCE;
     d->layout = true;
     key(d, (SDL_KeyboardEvent){.key = SDLK_P, .mod = SDL_KMOD_CTRL});
-    if (d->prompt != SWITCH || !paint(d) || d->results != 1) return false;
+    if (d->prompt != SWITCH || !paint(d) || d->results != 1)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_ESCAPE});
-    if (!paint(d) || d->tab != a || a->first != 4 || a->doc.caret != 6) return false;
+    if (!paint(d) || d->tab != a || a->first != 4 || a->doc.caret != 6)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_P, .mod = SDL_KMOD_CTRL});
-    if (!d->catalog.worker) return false;
+    if (!d->catalog.worker) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_WaitThread(d->catalog.worker, NULL);
     d->catalog.worker = NULL;
-    if (d->catalog.status || d->catalog.count != 3 || !paint(d) || d->results != 3) return false;
+    if (d->catalog.status || d->catalog.count != 3 || !paint(d) || d->results != 3)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_Event input = {.type = SDL_EVENT_TEXT_INPUT};
     input.text.text = "周划";
-    if (!event(d, &input) || !paint(d) || d->results != 2) return false;
-    if (!strcmp(d->choices[0].path, d->choices[1].path)) return false;
+    if (!event(d, &input) || !paint(d) || d->results != 2)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (!strcmp(d->choices[0].path, d->choices[1].path))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_DOWN});
     key(d, (SDL_KeyboardEvent){.key = SDLK_RETURN});
     Tab *b = d->tab;
-    if (b == a || d->ntabs != 2 || !paint(d)) return false;
-    if (edit_replace(&b->doc, "B", 200) || !open_doc(d, NULL)) return false;
+    if (b == a || d->ntabs != 2 || !paint(d))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (edit_replace(&b->doc, "B", 200) || !open_doc(d, NULL))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     Tab *c = d->tab;
-    if (c == b || d->ntabs != 3 || !paint(d)) return false;
+    if (c == b || d->ntabs != 3 || !paint(d))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     if (confirm_quit(d, discard_first_only) || d->tab != c || d->ntabs != 3 ||
         xie_undo_clean(&a->doc.history) || xie_undo_clean(&b->doc.history))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
-    if (d->tab != b || b->doc.text.data[0] != 'B') return false;
+    if (d->tab != b || b->doc.text.data[0] != 'B')
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     size_t visits_before = d->visits, cursor_before = d->current;
     Tab *alternate_before = d->alternate;
     if (confirm_quit(d, discard_first_only) || d->tab != b || d->alternate != alternate_before ||
         d->visits != visits_before || d->current != cursor_before || d->current + 1 >= d->visits ||
         d->trail[d->current + 1].owner != c || xie_undo_clean(&b->doc.history))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
     if (!paint(d) || d->tab != a || a->first != 4 || a->doc.anchor || a->doc.caret != 6 ||
         a->mode != VIEW_SOURCE || xie_undo_clean(&a->doc.history))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_RIGHT, .mod = SDL_KMOD_ALT});
     if (d->tab != b || !open_doc(d, "./one/../one/a.md") || d->tab != a || d->ntabs != 3)
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_Z, .mod = SDL_KMOD_CTRL});
-    if (!xie_undo_clean(&a->doc.history) || xie_undo_clean(&b->doc.history)) return false;
-    if (!smoke_filtered_tabs(d, a, b, c) || !open_doc(d, NULL)) return false;
+    if (!xie_undo_clean(&a->doc.history) || xie_undo_clean(&b->doc.history))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (!smoke_filtered_tabs(d, a, b, c) || !open_doc(d, NULL))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     c = d->tab;
-    if (!visit(d, a)) return false;
+    if (!visit(d, a)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_TAB, .mod = SDL_KMOD_CTRL | SDL_KMOD_SHIFT});
-    if (d->tab != c) return false;
+    if (d->tab != c) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_W, .mod = SDL_KMOD_CTRL});
-    if (d->ntabs != 2 || d->tab != a || !paint(d)) return false;
+    if (d->ntabs != 2 || d->tab != a || !paint(d))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     for (size_t i = 0; i < d->visits; i++)
-        if (d->trail[i].owner != a && d->trail[i].owner != b) return false;
-    if (save_as(d, b->path) || strcmp(a->path, "one/a.md")) return false;
+        if (d->trail[i].owner != a && d->trail[i].owner != b)
+            return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (save_as(d, b->path) || strcmp(a->path, "one/a.md"))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     const char *links = "[[周计划#目标|本周]]\n[[two/周计划]]\n[返回](../one/a.md?view=raw#标题)\n"
                         "[[新笔记]]\n`[[忽略]]`\n# 标题\n";
     edit_move(&a->doc, 0, 0);
-    if (edit_replace(&a->doc, links, 300)) return false;
+    if (edit_replace(&a->doc, links, 300))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     edit_move(&a->doc, strlen("[["), 0);
     d->layout = true;
-    if (!paint(d)) return false;
+    if (!paint(d)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_KeyboardEvent go = {.key = SDLK_RETURN, .mod = SDL_KMOD_CTRL};
     key(d, go);
     if (!d->tab->path || !note_same(d->tab->path, "one/周计划.md") ||
         d->tab->doc.caret != strlen("first\n"))
-        return false;
-    if (!visit(d, a) || !paint(d)) return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (!visit(d, a) || !paint(d)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     follow_link(d, strstr(links, "two") - links);
-    if (!d->tab->path || !note_same(d->tab->path, "two/周计划.md")) return false;
-    if (!visit(d, a) || !paint(d)) return false;
+    if (!d->tab->path || !note_same(d->tab->path, "two/周计划.md"))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (!visit(d, a) || !paint(d)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     follow_link(d, strstr(links, "返回") - links);
-    if (d->tab != a || a->doc.caret != (size_t)(strstr(links, "# 标题") - links)) return false;
-    if (!paint(d)) return false;
+    if (d->tab != a || a->doc.caret != (size_t)(strstr(links, "# 标题") - links))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (!paint(d)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
-    if (d->tab != a || a->doc.caret != strlen("[[") || !paint(d)) return false;
+    if (d->tab != a || a->doc.caret != strlen("[[") || !paint(d))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_RIGHT, .mod = SDL_KMOD_ALT});
     if (d->tab != a || a->doc.caret != (size_t)(strstr(links, "# 标题") - links) || !paint(d))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     follow_link(d, strstr(links, "忽略") - links);
-    if (d->tab != a || d->prompt) return false;
+    if (d->tab != a || d->prompt) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     follow_link(d, strstr(links, "新笔记") - links);
-    if (d->prompt != SWITCH || !d->catalog.worker) return false;
+    if (d->prompt != SWITCH || !d->catalog.worker)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_WaitThread(d->catalog.worker, NULL);
     d->catalog.worker = NULL;
     if (d->catalog.count || !finish_lookup(d) || d->tab == a || !d->tab->path ||
         strcmp(d->tab->path, "one/新笔记.md") || note_exists(d->tab->path) || d->tab->doc.text.len)
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     Tab *draft = d->tab;
-    if (!open_doc(d, "third.md") || edit_replace(&d->tab->doc, "[[周计划|周]]", 400)) return false;
+    if (!open_doc(d, "third.md") || edit_replace(&d->tab->doc, "[[周计划|周]]", 400))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     Tab *third = d->tab;
     third->mode = VIEW_PREVIEW;
-    if (!paint(d)) return false;
+    if (!paint(d)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     int edge = xpos(d, d->rows[0], third->doc.text.len);
-    if (hit_cell(d, 0, edge + 1, true) != SIZE_MAX) return false;
+    if (hit_cell(d, 0, edge + 1, true) != SIZE_MAX)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     size_t pos = hit_cell(d, 0, edge - 1, true);
-    if (pos == SIZE_MAX) return false;
+    if (pos == SIZE_MAX) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     follow_link(d, pos);
-    if (!d->catalog.worker) return false;
+    if (!d->catalog.worker) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_WaitThread(d->catalog.worker, NULL);
     d->catalog.worker = NULL;
     if (d->catalog.count != 2 || !finish_lookup(d) || d->results != 2 || d->tab != third ||
         d->prompt != SWITCH)
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_ESCAPE});
-    if (d->prompt || d->tab != third || note_exists(third->path)) return false;
+    if (d->prompt || d->tab != third || note_exists(third->path))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     /* Only the open tab knows this target and its unsaved heading. */
     char unsaved[64] = "新笔记#草稿";
-    if (edit_replace(&draft->doc, "start\n# 草稿\n", 401)) return false;
+    if (edit_replace(&draft->doc, "start\n# 草稿\n", 401))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     follow_target(d, unsaved, true);
-    if (d->prompt != SWITCH || !d->catalog.worker) return false;
+    if (d->prompt != SWITCH || !d->catalog.worker)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_WaitThread(d->catalog.worker, NULL);
     d->catalog.worker = NULL;
     if (d->catalog.count || !finish_lookup(d) || d->tab != draft || d->prompt ||
         draft->doc.caret != strlen("start\n") || note_exists(draft->path))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     Tab *target = find_tab(d, "one/周计划.md");
     if (!target || !visit(d, target) || !check_refs(d, SDLK_B, 1) || d->choices[0].tab != a)
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     choose(d);
-    if (d->tab != a || a->doc.caret != 0 || !check_refs(d, SDLK_G, 4)) return false;
+    if (d->tab != a || a->doc.caret != 0 || !check_refs(d, SDLK_G, 4))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     unsigned seen = 0;
     Tab *other = find_tab(d, "two/周计划.md");
-    if (!other) return false;
+    if (!other) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     for (size_t i = 0; i < d->results; i++) {
         Choice item = d->choices[i];
         if (!item.ref->outgoing && item.tab == other) seen |= 1;
@@ -5902,52 +5929,61 @@ static bool smoke_tabs(Desktop *d)
         if (item.ref->outgoing && item.tab == target) seen |= 4;
         if (item.ref->outgoing && item.tab == draft) seen |= 8;
     }
-    if (seen != 15) return false;
+    if (seen != 15) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_TAB});
-    if (!paint(d) || !d->graph || d->results != 3) return false;
+    if (!paint(d) || !d->graph || d->results != 3)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     for (size_t i = 0; i < d->results; i++) {
         Choice item = d->choices[i];
-        if (item.outgoing != 1 || item.incoming != (size_t)(item.tab == other)) return false;
+        if (item.outgoing != 1 || item.incoming != (size_t)(item.tab == other))
+            return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     }
     key(d, (SDL_KeyboardEvent){.key = SDLK_DOWN});
-    if (!paint(d) || d->selected != 1) return false;
+    if (!paint(d) || d->selected != 1)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     Tab *selected = d->choices[1].tab;
     key(d, (SDL_KeyboardEvent){.key = SDLK_RETURN});
-    if (!selected || d->tab != selected || d->prompt) return false;
+    if (!selected || d->tab != selected || d->prompt)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
-    if (d->tab != a || !paint(d)) return false;
+    if (d->tab != a || !paint(d)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_G, .mod = SDL_KMOD_CTRL | SDL_KMOD_SHIFT});
-    if (!d->catalog.worker || !d->graph || d->prompt != SWITCH) return false;
+    if (!d->catalog.worker || !d->graph || d->prompt != SWITCH)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_WaitThread(d->catalog.worker, NULL);
     d->catalog.worker = NULL;
-    if (!paint(d) || d->results != 3) return false;
+    if (!paint(d) || d->results != 3) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_Event filter = {.type = SDL_EVENT_TEXT_INPUT};
     filter.text.text = "周划";
     if (!event(d, &filter) || !paint(d) || d->results != 2 ||
         d->choices[0].tab == d->choices[1].tab)
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_Rect box = graph_box(d, 1);
     selected = d->choices[1].tab;
     SDL_Event click = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN};
     click.button.button = SDL_BUTTON_LEFT;
     click.button.x = (float)(box.x + box.w / 2);
     click.button.y = (float)(box.y + box.h / 2);
-    if (!event(d, &click) || d->tab != selected || d->prompt || !visit(d, a)) return false;
-    if (!check_refs(d, SDLK_G, 4)) return false;
+    if (!event(d, &click) || d->tab != selected || d->prompt || !visit(d, a))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (!check_refs(d, SDLK_G, 4)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_TAB});
-    if (!paint(d) || !d->graph) return false;
+    if (!paint(d) || !d->graph) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_TAB});
-    if (!paint(d) || d->graph || d->results != 4) return false;
+    if (!paint(d) || d->graph || d->results != 4)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_ESCAPE});
     key(d, (SDL_KeyboardEvent){.key = SDLK_Z, .mod = SDL_KMOD_CTRL});
-    if (!visit(d, target) || !check_refs(d, SDLK_B, 0)) return false;
-    if (!visit(d, a)) return false;
+    if (!visit(d, target) || !check_refs(d, SDLK_B, 0))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (!visit(d, a)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_Y, .mod = SDL_KMOD_CTRL});
-    if (!visit(d, target) || !check_refs(d, SDLK_B, 1)) return false;
-    if (!visit(d, third)) return false;
+    if (!visit(d, target) || !check_refs(d, SDLK_B, 1))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (!visit(d, third)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     edit_move(&third->doc, third->doc.text.len, 0);
     if (edit_replace(&third->doc, "\n`[[one/周计划]]`\n~~~\n[[one/周计划]]\n~~~\n", 900))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     return visit(d, target) && check_refs(d, SDLK_B, 1) && d->choices[0].tab == a;
 }
 
@@ -6266,90 +6302,105 @@ static bool smoke_search(Desktop *d)
     Edit *doc = &a->doc;
     edit_move(doc, 0, 0);
     edit_move(doc, doc->text.len, 1);
-    if (!smoke_preview_budget()) return false;
+    if (!smoke_preview_budget()) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     char draft[4600] = "草稿\n正文 Note NOTE note\n";
     size_t prefix = strlen(draft);
     memset(draft + prefix, 'x', 2048);
     strcpy(draft + prefix + 2048, "中文MARKER结尾\n");
     size_t tail = strlen(draft);
     for (int i = 0; i < 80; i++) memcpy(draft + tail + 2 * i, "z\n", 2);
-    if (edit_replace(doc, draft, 100)) return false;
+    if (edit_replace(doc, draft, 100))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     d->layout = true;
-    if (!paint(d)) return false;
+    if (!paint(d)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_KeyboardEvent shortcut = {.key = SDLK_F, .mod = SDL_KMOD_CTRL | SDL_KMOD_SHIFT};
     key(d, shortcut);
-    if (!d->global || d->prompt != SWITCH || !finish_search(d)) return false;
+    if (!d->global || d->prompt != SWITCH || !finish_search(d))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_Event input = {.type = SDL_EVENT_TEXT_INPUT};
     input.text.text = "no";
-    if (!event(d, &input) || !paint(d) || !d->catalog.worker) return false;
+    if (!event(d, &input) || !paint(d) || !d->catalog.worker)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     input.text.text = "te";
-    if (!event(d, &input) || !finish_search(d)) return false;
+    if (!event(d, &input) || !finish_search(d))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     Search *s = &d->catalog.search;
     if (d->results != 1 || s->sensitive || s->matches != 3 || s->hits[0].line != 2 ||
         !note_same(s->hits[0].path, a->path) || strcmp(s->query, "note"))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_F2});
     key(d, (SDL_KeyboardEvent){.key = SDLK_RIGHT, .mod = SDL_KMOD_ALT});
-    if (!paint(d) || s->hits[0].pan != strlen("正文 Note ") || !d->full_line) return false;
+    if (!paint(d) || s->hits[0].pan != strlen("正文 Note ") || !d->full_line)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
-    if (s->hits[0].pan) return false;
+    if (s->hits[0].pan) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_A, .mod = SDL_KMOD_CTRL});
     input.text.text = "MARKER";
-    if (!event(d, &input) || !finish_search(d) || d->results != 1) return false;
+    if (!event(d, &input) || !finish_search(d) || d->results != 1)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SearchHit *hit = &s->hits[0];
     size_t at = 2048 + strlen("中文");
-    if (hit->offset != prefix + at || hit->pan < at - 40 || hit->pan > at) return false;
+    if (hit->offset != prefix + at || hit->pan < at - 40 || hit->pan > at)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_F2});
-    if (!paint(d) || hit->manual_pan || hit->pan < at - 40) return false;
+    if (!paint(d) || hit->manual_pan || hit->pan < at - 40)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     size_t initial = hit->pan;
     key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
-    if (!paint(d) || !hit->manual_pan || hit->pan + 8 != initial) return false;
+    if (!paint(d) || !hit->manual_pan || hit->pan + 8 != initial)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     /* The beginning and end must land on different visual rows. */
     char wrapped[192];
     memset(wrapped, 'x', 160);
     strcpy(wrapped + 160, "中文MARKER");
     key(d, (SDL_KeyboardEvent){.key = SDLK_A, .mod = SDL_KMOD_CTRL});
     input.text.text = wrapped;
-    if (!event(d, &input) || !finish_search(d) || d->results != 1) return false;
+    if (!event(d, &input) || !finish_search(d) || d->results != 1)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_RETURN});
     if (d->prompt || doc->anchor != prefix + 2048 - 160 || doc->caret != prefix + at + 6 ||
         !paint(d) || row_index(d, doc->anchor) >= row_index(d, doc->caret))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     size_t match = row_index(d, doc->anchor);
     if (match <= (size_t)d->page / 2 || match != a->first + (size_t)d->page / 2 || d->center)
         return SDL_SetError("Search row %zu, viewport %zu + %d", match, a->first, d->page);
     key(d, shortcut);
-    if (!finish_search(d)) return false;
+    if (!finish_search(d)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_A, .mod = SDL_KMOD_CTRL});
     input.text.text = "NOTE";
     if (!event(d, &input) || !finish_search(d) || d->results != 1 || !s->sensitive ||
         s->matches != 1)
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_RETURN});
     if (d->prompt || d->tab != a || doc->anchor != strlen("草稿\n正文 Note ") ||
         doc->caret != doc->anchor + 4 || !paint(d))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, shortcut);
     input.text.text = "text";
-    if (!event(d, &input) || !finish_search(d) || d->results) return false;
+    if (!event(d, &input) || !finish_search(d) || d->results)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_A, .mod = SDL_KMOD_CTRL});
     input.text.text = "周计划";
-    if (!event(d, &input) || !finish_search(d) || d->results) return false;
+    if (!event(d, &input) || !finish_search(d) || d->results)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_TAB});
     if (!finish_search(d) || !d->paths || d->results != 2 ||
         !strcmp(s->hits[0].path, s->hits[1].path))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     size_t tabs = d->ntabs;
     key(d, (SDL_KeyboardEvent){.key = SDLK_N, .mod = SDL_KMOD_CTRL});
-    if (d->selected != 1 || d->ntabs != tabs || d->prompt != SWITCH) return false;
+    if (d->selected != 1 || d->ntabs != tabs || d->prompt != SWITCH)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_P, .mod = SDL_KMOD_CTRL});
-    if (d->selected || !d->global || !d->paths) return false;
+    if (d->selected || !d->global || !d->paths)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_ESCAPE});
-    if (d->prompt || doc->caret != doc->anchor + 4) return false;
+    if (d->prompt || doc->caret != doc->anchor + 4)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, shortcut);
     input.text.text = "来源";
     if (!event(d, &input) || !finish_search(d) || d->results != 1 || s->hits[0].line != 2)
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_Event click = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN};
     click.button.button = SDL_BUTTON_LEFT;
     click.button.x = 80;
@@ -6358,9 +6409,10 @@ static bool smoke_search(Desktop *d)
         !note_same(d->tab->path, "two/周计划.md") ||
         d->tab->doc.anchor != strlen("second\n磁盘 [") ||
         d->tab->doc.caret != d->tab->doc.anchor + strlen("来源"))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_LEFT, .mod = SDL_KMOD_ALT});
-    if (d->tab != a || xie_undo_clean(&doc->history)) return false;
+    if (d->tab != a || xie_undo_clean(&doc->history))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     Catalog paths = {0};
     paths.root = note_join("", 0, "vault");
     paths.items = calloc(501, sizeof(char *));
@@ -7034,7 +7086,9 @@ static bool smoke_match_pixels(Desktop *d, int x, int y, SDL_Color first, SDL_Co
         if (i) y += d->step;
         ok = SDL_ReadSurfacePixel(frame, x, y, &actual.r, &actual.g, &actual.b, &actual.a) &&
              actual.r == expected.r && actual.g == expected.g && actual.b == expected.b;
-        if (!ok) SDL_SetError("Unexpected search background at %d,%d", x, y);
+        if (!ok)
+            SDL_SetError("Search at %d,%d: got %u,%u,%u expected %u,%u,%u (step %d)", x, y,
+                         actual.r, actual.g, actual.b, expected.r, expected.g, expected.b, d->step);
     }
     SDL_DestroySurface(frame);
     return ok;
