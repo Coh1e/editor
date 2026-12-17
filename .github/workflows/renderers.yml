@@ -88,12 +88,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxkbcommon-dev fonts-noto-cjk
-      - name: Apple archive tools
+      - name: Apple build tool
         if: runner.os == 'macOS'
-        run: |
-          brew list ninja >/dev/null 2>&1 || brew install ninja
-          brew list llvm >/dev/null 2>&1 || brew install llvm
-          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+        run: command -v ninja || brew install ninja
       - name: Install Emscripten
         if: matrix.target == 'wasm32-unknown-emscripten'
         run: |
@@ -107,6 +104,13 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then RUST_VERSION="$RUST_VERSION-x86_64-pc-windows-gnu"; fi
           rustup toolchain install "$RUST_VERSION" --profile minimal --target "$TRIPLE"
           export RUSTUP_TOOLCHAIN="$RUST_VERSION"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            # Both Darwin toolchains ship matching Mach-O archive tools.
+            rustup component add llvm-tools-preview --toolchain "$RUST_VERSION"
+            tools="$(rustc --print sysroot)/lib/rustlib/$TRIPLE/bin"
+            test -x "$tools/llvm-nm" && test -x "$tools/llvm-objcopy" || exit 1
+            export PATH="$tools:$PATH"
+          fi
           cmake -Dtriple="$TRIPLE" "-Dout=$GITHUB_WORKSPACE/dist" \
             "-Dmerman=$GITHUB_WORKSPACE/producers/merman" "-Dratex=$GITHUB_WORKSPACE/producers/ratex" \
             -P tools/render_build.cmake
