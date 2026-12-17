@@ -89,6 +89,10 @@ function(render_check_tree dir triple fresh)
     message(FATAL_ERROR "Renderer version or ABI mismatch: expected ${render_name}")
   endif()
   set(fonts)
+  if(triple MATCHES "apple-darwin$")
+    list(APPEND fonts merman/fonts/NotoSansCJKsc-Regular.otf merman/fonts/Noto-LICENSE.txt
+      merman/fonts/symbols-NotoSansSymbols2-Regular.ttf merman/fonts/symbols-OFL.txt)
+  endif()
   foreach(face IN ITEMS AMS-Regular Caligraphic-Bold Caligraphic-Regular Fraktur-Bold Fraktur-Regular
       Main-Bold Main-BoldItalic Main-Italic Main-Regular Math-BoldItalic Math-Italic SansSerif-Bold
       SansSerif-Italic SansSerif-Regular Script-Regular Size1-Regular Size2-Regular Size3-Regular
@@ -224,6 +228,9 @@ set(XIE_RATEX_ARCHIVE "" CACHE FILEPATH "Local RaTeX archive")
 set(merman_target "" CACHE STRING "Rust target triple for local archives")
 set(merman_target "${triple}")
 set(XIE_MERMAN_ROOT "${render_dir}/merman")
+if(APPLE)
+  set(xie_darwin_fonts "${XIE_MERMAN_ROOT}/fonts")
+endif()
 set(XIE_RATEX_ROOT "${render_dir}/ratex")
 file(COPY "${XIE_MERMAN_ROOT}/THIRD_PARTY_NOTICES.md" "${XIE_MERMAN_ROOT}/THIRD_PARTY_LICENSES"
   DESTINATION "${CMAKE_BINARY_DIR}/licenses/merman")

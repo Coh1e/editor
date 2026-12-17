@@ -80,7 +80,7 @@ static int render_png(Charts *charts, Chart *item, const MermanNativeApi *api)
 #ifdef _WIN32
             symbols = "C:/Windows/Fonts/seguisym.ttf";
 #elif defined(__APPLE__)
-            symbols = "/System/Library/Fonts/Apple Symbols.ttf";
+            symbols = darwin_symbols();
 #else
             symbols = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
 #endif

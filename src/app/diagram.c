@@ -2,6 +2,7 @@
 #include "core/blocks.h"
 #include "core/math_text.h"
 #include "platform/notes.h"
+#include "platform/fonts.h"
 #include "formula.h"
 #include <stdlib.h>
 #include <limits.h>
@@ -48,7 +49,7 @@ static bool init_engine(const char *font)
 #elif defined(_WIN32)
         symbols = "C:/Windows/Fonts/seguisym.ttf";
 #elif defined(__APPLE__)
-        symbols = "/System/Library/Fonts/Apple Symbols.ttf";
+        symbols = darwin_symbols();
 #else
         symbols = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
 #endif

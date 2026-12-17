@@ -556,7 +556,9 @@ Apple Silicon 使用 `aarch64-apple-darwin`，Intel 使用 `x86_64-apple-darwin`
 
 已在 Windows 用 CMake 和 Zig 的 C 编译器交叉构建两种架构的 `xie-tui` 和 `xie-reader`，
 包含全部图表、公式和九种代码解析器。这次交叉构建关闭了 libgit2 的 iconv 支持。
-两种架构的原生运行和 SDL 完整应用仍待验证。
+两种架构均已通过 GitHub Actions 的原生基础版检查。使用 macOS 预编译渲染包时，
+CMake 会将 Noto 简体中文、符号字体和许可证放入可执行文件旁的 `xie-fonts` 目录。
+移动应用时请一并保留该目录。可用 `XIE_FONT` 和 `XIE_SYMBOL_FONT` 覆盖字体。
 
 `check.yml` 已配置 macOS Intel 与 Apple Silicon 的基础版检查。指定
 `CMAKE_OSX_ARCHITECTURES` 后，CTest 会用 lipo 核对已构建的阅读器、终端和 SDL 编辑器的

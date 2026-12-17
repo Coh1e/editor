@@ -25,6 +25,10 @@ file(COPY "${merman}/LICENSE-APACHE" "${merman}/LICENSE-MIT"
 file(COPY "${ratex}/LICENSE" "${ratex}/licenses" "${ratex}/THIRD_PARTY_NOTICES.txt"
   DESTINATION "${stage}/ratex")
 file(COPY "${ratex}/fonts" DESTINATION "${stage}/ratex" FILES_MATCHING PATTERN "KaTeX_*.ttf")
+if(triple MATCHES "apple-darwin$")
+  include("${CMAKE_CURRENT_LIST_DIR}/render_fonts.cmake")
+  render_fonts("${stage}/merman/fonts" TRUE)
+endif()
 file(WRITE "${stage}/build.txt" "${render_info}")
 set(archive "${out}/${render_name}.tar.gz")
 execute_process(COMMAND "${CMAKE_COMMAND}" -E tar czf "${archive}" --format=gnutar
