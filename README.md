@@ -426,7 +426,8 @@ RaTeX 图片模式支持用 `\cancel{x}`、`\bcancel{x}`、`\xcancel{x}` 和 `\s
 
 ### 使用预编译库
 
-`xie-render-v1` 是渲染依赖版本。本地已验证离线包及镜像路径，GitHub Releases 上的首批包仍待发布。
+[xie-render-v1](https://github.com/Coh1e/xie/releases/tag/xie-render-v1) 已发布六套渲染依赖及配套 SHA-256 校验文件。
+联网构建时指定 `-DXIE_PREBUILT=ON`，CMake 会自动选择、下载并校验对应平台的包。
 只使用预编译包时，应用构建机无需 Rust、Cargo 或处理 Rust 符号的工具。仍需 C 工具链、CMake
 和应用的其他依赖。桌面和浏览器各用一个构建目录。
 
@@ -444,7 +445,7 @@ ctest --test-dir build -R '^render-bundle$' --output-on-failure
 原有 `XIE_MERMAN_ROOT`、`XIE_TUI_MERMAN_ARCHIVE`、`XIE_RATEX_ROOT`、`XIE_RATEX_ARCHIVE`
 仍可用。指定压缩包优先，其次是自动下载。切回手动路径时传入 `-DXIE_RENDER_BUNDLE= -DXIE_PREBUILT=OFF`。
 
-发布后可让 CMake 自动选择平台包。也可用 `-DXIE_RENDER_URL=<镜像目录>` 指定包含归档和摘要的
+默认从 GitHub Releases 下载。可用 `-DXIE_RENDER_URL=<镜像目录>` 指定包含归档和摘要的
 HTTPS 或本地 `file://` 镜像。镜像的 `.sha256` 文件应保留发布时的单行格式，依次为
 64 位十六进制摘要、两个空格、对应平台的完整归档文件名和换行。手动指定的本地包可改名，
 将原校验文件一并改为相应的同名旁文件即可，文件内仍可保留原名。

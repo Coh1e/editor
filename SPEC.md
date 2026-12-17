@@ -1504,10 +1504,16 @@ Ctrl+Z 一次撤销该次粘贴。补入单色回退字体后，浏览器正文�
 并逐字节核对正文。两次都要求进程正常退出且页面标题符合当前阶段，不能用 Node 替身代替。
 2026-12-18 WSL Ubuntu 26.04 的 Chrome Headless Shell 159.0.8154.112 通过 IME DOM 检查
 和三轮 IndexedDB 跨进程检查。反转正文比较后第二次启动返回 0 但测试正确拒绝。
-Windows 本机 Edge 未返回 DOM，未用它验证跨进程恢复。远端工作流仍待运行。
+Windows 本机 Edge 未返回 DOM，未用它验证跨进程恢复。
 Linux x64 在 WSL、ARM64 在 QEMU 下各通过 35 项 CTest，包含公式和图表。
-macOS 两种架构仅完成交叉链接及 Mach-O 检查，仍需在 Apple 系统运行。远端发布和从 GitHub
-首次下载尚未验收。
+
+2026-12-18（北京时间），提交 `8e9ac6d` 通过[应用检查](https://github.com/Coh1e/xie/actions/runs/50183517152)
+与[六平台发布检查](https://github.com/Coh1e/xie/actions/runs/50183534486)。Windows MinGW、
+Linux x64 和 ARM64、macOS Intel 和 Apple Silicon、WASM 均通过无 Rust 的消费端验证。
+macOS 使用系统 make，避免过滤 Rust 所在目录时一并隐藏 Ninja。Linux 在 libgit2 的局部作用域
+启用 C 扩展，使 glibc 对配置探针公开 stat.st_mtim。WASM 另通过浏览器输入与持久化检查。
+[xie-render-v1](https://github.com/Coh1e/xie/releases/tag/xie-render-v1) 包含六份归档和六份
+校验文件。发布后从空缓存匿名下载、逐包校验和离线复用均已通过。
 
 每个阶段交付可运行、可验证的版本，从 M0 起持续执行性能与稳定性检查。
 
