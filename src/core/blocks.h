@@ -43,11 +43,15 @@ void xie_blocks_free(xie_blocks *b);
 
 /* Rebuild the table. Returns 0 on success. */
 int xie_blocks_build(xie_blocks *b, const char *text, size_t len);
+/* The shared editor view projects Setext headings and indented code blocks. */
+int xie_blocks_build_view(xie_blocks *b, const char *text, size_t len);
 
 /* Length of the list marker that starts this line ("-" / "1." plus the
  * indentation before it), or 0 when the line is not a list item. The block
  * table groups the lines; the renderer colors each line's own marker. */
 size_t xie_list_marker_len(const char *text, size_t len);
+/* Within a list block indentation can exceed three columns. */
+size_t xie_list_item_len(const char *text, size_t len);
 
 /* Row-marker helpers: the display model strips these prefixes (ADR-0012) and
  * the scanner classifies with the same rules, so the preview and the editor
@@ -69,11 +73,13 @@ int xie_heading_parse(const char *text, size_t len, size_t *start, size_t *end);
  * one space. 0 when the line is not a quote. */
 size_t xie_quote_marker_len(const char *text, size_t len);
 
-/* Fence marker character ('`' or '~') when the line opens a fenced code block,
- * 0 when it does not. xie_fence_close answers the closing line for that
- * marker. */
-char xie_fence_open(const char *text, size_t len);
-int xie_fence_close(const char *text, size_t len, char marker);
+/* A zero marker means no opening fence. A closer must be at least as long. */
+typedef struct {
+    char marker;
+    size_t width;
+} xie_fence;
+xie_fence xie_fence_open(const char *text, size_t len);
+int xie_fence_close(const char *text, size_t len, xie_fence fence);
 
 /* The block that owns a line, or NULL when the table is empty or the line is
  * past its end. Blocks tile the lines in order, so this is a binary search. */

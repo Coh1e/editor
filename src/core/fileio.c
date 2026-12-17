@@ -8,7 +8,7 @@
 void xie_file_image_init(xie_file_image *img)
 {
     img->text = NULL;
-    img->len = 0;
+    img->len = img->capacity = 0;
     img->eol = XIE_EOL_LF;
     img->bom = 0;
 }
@@ -21,8 +21,17 @@ void xie_file_image_free(xie_file_image *img)
 
 int xie_file_decode(const char *bytes, size_t n, xie_file_image *img)
 {
+    return xie_file_decode_reserved(bytes, n, 0, img);
+}
+
+int xie_file_decode_reserved(const char *bytes, size_t n, size_t spare, xie_file_image *img)
+{
     xie_file_image_init(img);
-    if (!bytes) n = 0;
+    if (!bytes) {
+        bytes = "";
+        n = 0;
+    }
+    if (spare >= (size_t)-1 - n) return -1;
 
     size_t off = 0;
     if (n >= 3 && memcmp(bytes, "\xEF\xBB\xBF", 3) == 0) {
@@ -32,8 +41,10 @@ int xie_file_decode(const char *bytes, size_t n, xie_file_image *img)
 
     img->eol = xie_eol_detect(bytes + off, n - off);
 
-    char *out = (char *)malloc(n - off + 1);
+    size_t capacity = n - off + 1 + spare;
+    char *out = (char *)malloc(capacity);
     if (!out) return -1;
+    img->capacity = capacity;
 
     img->len = xie_eol_to_lf(bytes, n, off, out);
     out[img->len] = '\0';

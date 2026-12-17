@@ -55,6 +55,13 @@ typedef struct {
     unsigned long long next_id;
     unsigned long long save_id; /* id of the action the last save stood at, 0 = none */
     int break_pending;          /* the next edit must start a new action */
+    /* An optional checkpoint shares the original action prefix. Only edits
+     * that truncate that prefix transfer actions to the reverse-order tail. */
+    struct {
+        xie_undo_action *tail;
+        size_t count, cap, shared, cursor;
+        int active;
+    } checkpoint;
 } xie_undo;
 
 void xie_undo_init(xie_undo *u);
@@ -63,6 +70,18 @@ void xie_undo_free(xie_undo *u);
 /* Forget the whole history because a different text was loaded. The empty
  * history is at position 0, so a freshly loaded document is clean. */
 void xie_undo_reset(xie_undo *u);
+
+/* Remember a temporary editing session, including its preexisting redo
+ * branch. Restore into the original buffer or forget to keep current edits.
+ * Restore returns 0 on success and -1 if no checkpoint or a bad patch. */
+void xie_undo_checkpoint(xie_undo *u);
+/* After an asynchronous save, checkpoint the committed action if it still
+ * exists. Pass next_id captured at submission to exclude later edits from
+ * the checkpoint's redo branch. A displaced save leaves no checkpoint. */
+void xie_undo_checkpoint_saved(xie_undo *u, unsigned long long boundary);
+void xie_undo_forget(xie_undo *u);
+int xie_undo_at_checkpoint(const xie_undo *u);
+int xie_undo_restore(xie_undo *u, xie_buffer *b);
 
 /* Record an edit that is about to change the buffer: `removed` bytes at `pos`
  * are replaced by `inserted` bytes. The bytes are copied, so they only have to

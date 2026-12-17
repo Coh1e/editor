@@ -46,8 +46,9 @@ static int push_block(xie_blocks *b, xie_block_kind kind, unsigned char level, s
 
 static size_t line_end_of(const char *t, size_t len, size_t pos)
 {
-    while (pos < len && t[pos] != '\n') pos++;
-    return pos;
+    if (pos >= len) return pos;
+    const char *lf = memchr(t + pos, '\n', len - pos);
+    return lf ? (size_t)(lf - t) : len;
 }
 
 static int line_is_blank(const line_view *l)
@@ -69,21 +70,6 @@ static size_t content_start(const line_view *l)
     size_t i = l->begin;
     while (i < l->end && (l->s[i] == ' ' || l->s[i] == '\t')) i++;
     return i;
-}
-
-/* ``` or ~~~, three or more, at most three columns of indentation. */
-static int is_fence_open(const line_view *l, char *marker)
-{
-    char c = xie_fence_open(l->s + l->begin, l->end - l->begin);
-    if (c == 0) return 0;
-    *marker = c;
-    return 1;
-}
-
-/* A closing fence: >= 3 of the same marker, nothing else but whitespace. */
-static int is_fence_close(const line_view *l, char marker)
-{
-    return xie_fence_close(l->s + l->begin, l->end - l->begin, marker);
 }
 
 /* Number of '#' in an ATX heading (1..6), or 0 when the line is not one. */
@@ -128,49 +114,47 @@ static int is_list_item(const line_view *l)
     return xie_list_marker_len(l->s + l->begin, l->end - l->begin) > 0;
 }
 
-/* A GFM delimiter row: -, :, | and spaces, at least three dashes, and at least
- * one pipe (the header row had one, so a pipe-less "---" stays a thematic
- * break). */
+/* A pipe distinguishes a delimiter row from a Setext underline. Each
+ * column must contain its own run of dashes, optionally marked for alignment. */
 static int is_table_separator(const line_view *l)
 {
     if (indent_of(l) > 3) return 0;
-
-    int dashes = 0, pipes = 0;
-    for (size_t i = l->begin; i < l->end; i++) {
-        char c = l->s[i];
-        if (c == '-')
-            dashes++;
-        else if (c == '|')
-            pipes++;
-        else if (c == ':' || c == ' ' || c == '\t' || c == '\r')
-            continue;
-        else
-            return 0;
+    const char *s = l->s;
+    size_t i = content_start(l), end = l->end;
+    while (end > i && (s[end - 1] == ' ' || s[end - 1] == '\t' || s[end - 1] == '\r')) end--;
+    int pipe = i < end && s[i] == '|';
+    if (pipe) i++;
+    for (;;) {
+        while (i < end && (s[i] == ' ' || s[i] == '\t')) i++;
+        if (i < end && s[i] == ':') i++;
+        if (i == end || s[i] != '-') return 0;
+        while (i < end && s[i] == '-') i++;
+        if (i < end && s[i] == ':') i++;
+        while (i < end && (s[i] == ' ' || s[i] == '\t')) i++;
+        if (i == end) return pipe;
+        if (s[i++] != '|') return 0;
+        if (i == end) return 1;
+        pipe = 1;
     }
-    return dashes >= 3 && pipes >= 1;
 }
 
 static int line_has_pipe(const line_view *l)
 {
-    for (size_t i = l->begin; i < l->end; i++) {
-        if (l->s[i] == '|') return 1;
-    }
-    return 0;
+    return memchr(l->s + l->begin, '|', l->end - l->begin) != NULL;
 }
 
 typedef struct {
-    int fence; /* 0 = outside, otherwise the fence marker character */
+    xie_fence fence;
     int table; /* inside a GFM table: rows continue until a blank/non-pipe line */
 } scan_state;
 
 static xie_block_kind classify(const char *t, size_t len, const line_view *l, scan_state *st,
                                unsigned char *level)
 {
-    char marker = 0;
     *level = 0;
 
-    if (st->fence) {
-        if (is_fence_close(l, (char)st->fence)) st->fence = 0;
+    if (st->fence.marker) {
+        if (xie_fence_close(l->s + l->begin, l->end - l->begin, st->fence)) st->fence.marker = 0;
         return XIE_BLOCK_CODE;
     }
 
@@ -194,7 +178,11 @@ static xie_block_kind classify(const char *t, size_t len, const line_view *l, sc
     if (is_list_item(l)) return XIE_BLOCK_LIST;
 
     /* Table start: a row with a pipe whose next line is a delimiter row. */
-    if (line_has_pipe(l) && l->end < len && t[l->end] == '\n') {
+    /* A delimiter can only start with indentation, a pipe, an alignment
+       colon or a dash. Avoid scanning ordinary prose for pipes when the
+       following line already rules out a table. */
+    if (l->end < len && t[l->end] == '\n' && l->end + 1 < len && strchr(" \t|:-", t[l->end + 1]) &&
+        line_has_pipe(l)) {
         line_view next;
         next.s = t;
         next.begin = l->end + 1;
@@ -205,8 +193,8 @@ static xie_block_kind classify(const char *t, size_t len, const line_view *l, sc
         }
     }
 
-    if (is_fence_open(l, &marker)) {
-        st->fence = marker;
+    st->fence = xie_fence_open(l->s + l->begin, l->end - l->begin);
+    if (st->fence.marker) {
         return XIE_BLOCK_CODE;
     }
 
@@ -224,13 +212,24 @@ static int merges_with(xie_block_kind a, xie_block_kind b)
     return a == b && k_merges[a];
 }
 
-int xie_blocks_build(xie_blocks *b, const char *text, size_t len)
+static unsigned char setext_level(const line_view *l)
+{
+    size_t i = content_start(l);
+    if (i == l->end || indent_of(l) > 3) return 0;
+    char marker = l->s[i];
+    if (marker != '=' && marker != '-') return 0;
+    while (i < l->end && l->s[i] == marker) i++;
+    while (i < l->end && (l->s[i] == ' ' || l->s[i] == '\t' || l->s[i] == '\r')) i++;
+    return i == l->end ? (marker == '=' ? 1 : 2) : 0;
+}
+
+static int build_blocks(xie_blocks *b, const char *text, size_t len, int editing_view)
 {
     b->count = 0;
     if (!text || len == 0) return 0;
 
     scan_state st;
-    st.fence = 0;
+    st.fence = (xie_fence){0};
     st.table = 0;
 
     xie_block_kind current = XIE_BLOCK_PARAGRAPH;
@@ -248,15 +247,32 @@ int xie_blocks_build(xie_blocks *b, const char *text, size_t len)
         l.end = line_end_of(text, len, pos);
 
         unsigned char level = 0;
-        xie_block_kind kind = classify(text, len, &l, &st, &level);
+        int inside_fence = st.fence.marker;
+        int indented =
+            editing_view && !inside_fence && !st.table &&
+            (!have_current || (current != XIE_BLOCK_PARAGRAPH && current != XIE_BLOCK_LIST)) &&
+            indent_of(&l) >= 4 && !line_is_blank(&l);
+        xie_block_kind kind = indented ? XIE_BLOCK_CODE : classify(text, len, &l, &st, &level);
+        /* Four columns alone cannot start a list. In a contiguous list,
+         * test the marker relative to its parent indentation instead. */
+        if (current == XIE_BLOCK_LIST && kind == XIE_BLOCK_PARAGRAPH &&
+            xie_list_item_len(text + pos, l.end - pos))
+            kind = XIE_BLOCK_LIST;
 
-        if (!have_current) {
+        /* The underline belongs to the preceding paragraph. Finalize the
+           combined block on the next iteration, even for adjacent headings. */
+        unsigned char underline =
+            editing_view && have_current && current == XIE_BLOCK_PARAGRAPH ? setext_level(&l) : 0;
+        if (underline) {
+            current = XIE_BLOCK_HEADING;
+            current_level = underline;
+        } else if (!have_current) {
             current = kind;
             current_level = level;
             current_start = pos;
             current_first_line = line_no;
             have_current = 1;
-        } else if (!merges_with(current, kind)) {
+        } else if (!merges_with(current, kind) || (kind == XIE_BLOCK_CODE && !inside_fence)) {
             if (push_block(b, current, current_level, current_start, pos, current_first_line,
                            line_no - 1) != 0) {
                 return -1;
@@ -267,6 +283,21 @@ int xie_blocks_build(xie_blocks *b, const char *text, size_t len)
             current_first_line = line_no;
         }
 
+        if (indented) {
+            /* Consume through the last indented nonblank line. Intervening
+             * blank lines belong to the code, trailing blanks stay outside. */
+            size_t n = line_no;
+            for (size_t at = l.end; at < len && at + 1 < len;) {
+                line_view next = {.s = text, .begin = at + 1};
+                next.end = line_end_of(text, len, next.begin);
+                at = next.end;
+                n++;
+                if (line_is_blank(&next)) continue;
+                if (indent_of(&next) < 4) break;
+                l.end = at;
+                line_no = n;
+            }
+        }
         line_no++;
         pos = (l.end < len) ? l.end + 1 : len;
     }
@@ -276,6 +307,25 @@ int xie_blocks_build(xie_blocks *b, const char *text, size_t len)
         return -1;
     }
     return 0;
+}
+
+int xie_blocks_build(xie_blocks *b, const char *text, size_t len)
+{
+    return build_blocks(b, text, len, 0);
+}
+
+int xie_blocks_build_view(xie_blocks *b, const char *text, size_t len)
+{
+    return build_blocks(b, text, len, 1);
+}
+
+size_t xie_list_item_len(const char *text, size_t len)
+{
+    size_t at;
+    xie_indent_cols(text, len, &at);
+    if (!text || at == len) return 0;
+    size_t marker = xie_list_marker_len(text + at, len - at);
+    return marker ? at + marker : 0;
 }
 
 size_t xie_list_marker_len(const char *text, size_t len)
@@ -394,39 +444,39 @@ size_t xie_quote_marker_len(const char *text, size_t len)
     return i;
 }
 
-char xie_fence_open(const char *text, size_t len)
+xie_fence xie_fence_open(const char *text, size_t len)
 {
-    if (!text) return 0;
+    if (!text) return (xie_fence){0};
 
     size_t col = 0;
     size_t i = row_content_start(text, len, &col);
-    if (col > 3 || i >= len) return 0;
+    if (col > 3 || i >= len) return (xie_fence){0};
 
     char c = text[i];
-    if (c != '`' && c != '~') return 0;
+    if (c != '`' && c != '~') return (xie_fence){0};
 
     size_t n = 0;
     while (i < len && text[i] == c) {
         i++;
         n++;
     }
-    return n >= 3 ? c : 0;
+    return n >= 3 ? (xie_fence){c, n} : (xie_fence){0};
 }
 
-int xie_fence_close(const char *text, size_t len, char marker)
+int xie_fence_close(const char *text, size_t len, xie_fence fence)
 {
-    if (!text || marker == 0) return 0;
+    if (!text || !fence.marker) return 0;
 
     size_t col = 0;
     size_t i = row_content_start(text, len, &col);
     if (col > 3) return 0;
 
     size_t n = 0;
-    while (i < len && text[i] == marker) {
+    while (i < len && text[i] == fence.marker) {
         i++;
         n++;
     }
-    if (n < 3) return 0;
+    if (n < fence.width) return 0;
 
     while (i < len && (text[i] == ' ' || text[i] == '\t' || text[i] == '\r')) i++;
     return i == len;

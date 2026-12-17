@@ -43,7 +43,15 @@ enum {
     XIE_RUN_EMPH = 1u << 1,
     XIE_RUN_CODE = 1u << 2,
     XIE_RUN_STRIKE = 1u << 3,
-    XIE_RUN_LINK = 1u << 4
+    XIE_RUN_LINK = 1u << 4,
+    XIE_RUN_MATH = 1u << 5,
+    XIE_RUN_MATH_ERROR = 1u << 6,
+    XIE_RUN_KBD = 1u << 8,
+    XIE_RUN_MARK = 1u << 9,
+    XIE_RUN_UNDERLINE = 1u << 10,
+    XIE_RUN_SUP = 1u << 11,
+    XIE_RUN_SUB = 1u << 12,
+    XIE_RUN_CALLOUT = 1u << 13
 };
 
 /* A styled range of a row's or cell's display text. start/len are byte offsets
@@ -54,8 +62,56 @@ typedef struct {
     unsigned int style; /* XIE_RUN_* */
 } xie_display_run;
 
+/* A visible slice starts where the scanner resumes copying source bytes.
+ * Both coordinates are relative to the supplied inline input. */
+typedef struct {
+    size_t visible, source;
+    size_t replaced; /* Nonzero for a generated glyph spanning source bytes. */
+} DisplaySlice;
+
+typedef struct {
+    size_t start, end;
+    size_t label, length;
+    size_t target, target_len;
+    int wiki, footnote;
+} ViewLink;
+
+typedef struct {
+    size_t run, source, bytes; /* complete source expression including delimiters */
+} InlineMathSource;
+
+typedef struct {
+    char *text;
+    size_t len;
+    DisplaySlice *slices;
+    size_t count, capacity;
+    ViewLink *links;
+    size_t nlinks, link_capacity;
+    InlineMathSource *formulas;
+    size_t nformulas, formula_capacity;
+    xie_display_run *runs;
+    size_t nruns;
+    int overlapping;
+} InlineView;
+
+/* Optional display projection. Returns the source length consumed, zero for
+ * ordinary prose. A consumed expression with empty output stays literal. */
+typedef size_t (*InlineMath)(const char *src, size_t length, InlineView *out);
+int inline_build_math(InlineView *v, const char *src, size_t length, InlineMath math);
+int inline_build(InlineView *v, const char *src, size_t length);
+int inline_quote(InlineView *v, const char *src, size_t length, InlineMath math);
+void inline_free(InlineView *v);
+
 /* Table cell alignment, from the delimiter row. */
 typedef enum { XIE_ALIGN_LEFT = 0, XIE_ALIGN_CENTER, XIE_ALIGN_RIGHT } xie_align;
+
+typedef struct {
+    size_t left, right;
+    xie_align align;
+} ViewCell;
+
+/* Converts each cell's source span to its span in the projected row. */
+int inline_cells(InlineView *v, const char *src, ViewCell *cells, size_t count, InlineMath math);
 
 typedef struct {
     char *text; /* UTF-8, NUL-terminated; never NULL when parsed */

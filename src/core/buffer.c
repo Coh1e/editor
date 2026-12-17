@@ -67,9 +67,17 @@ size_t xie_buf_line_begin(const xie_buffer *b, size_t pos)
 
 size_t xie_buf_line_end(const xie_buffer *b, size_t pos)
 {
-    if (pos > b->len) pos = b->len;
-    while (pos < b->len && b->data[pos] != '\n' && b->data[pos] != '\r') pos++;
-    return pos;
+    /* Bound lookahead so repeated lone CRs without an LF stay linear. */
+    while (pos < b->len) {
+        size_t n = b->len - pos;
+        if (n > 256) n = 256;
+        const char *start = b->data + pos;
+        const char *lf = memchr(start, '\n', n);
+        const char *cr = memchr(start, '\r', lf ? (size_t)(lf - start) : n);
+        if (cr || lf) return (size_t)((cr ? cr : lf) - b->data);
+        pos += n;
+    }
+    return b->len;
 }
 
 xie_eol xie_eol_detect(const char *s, size_t n)
@@ -91,12 +99,10 @@ size_t xie_eol_to_lf(const char *s, size_t n, size_t off, char *out)
     /* A CR before an LF is a line ending in either style, so decoding folds it
      * whatever the file's dominant style is: the buffer holds no line ending
      * but \n. The style only decides which files are written back with CRLF. */
-    int has_newline = 0;
-    for (size_t k = off; k < n; k++) {
-        if (s[k] == '\n') {
-            has_newline = 1;
-            break;
-        }
+    if (off >= n) return 0;
+    if (!memchr(s + off, '\r', n - off)) {
+        if (out != s + off) memmove(out, s + off, n - off);
+        return n - off;
     }
 
     /* Drop the last CR of each run that ends at an LF: that one is the line
@@ -115,7 +121,7 @@ size_t xie_eol_to_lf(const char *s, size_t n, size_t off, char *out)
         while (i + crs < n && s[i + crs] == '\r') crs++;
         int before_lf = (i + crs < n && s[i + crs] == '\n');
         size_t keep = crs;
-        if (has_newline && before_lf) keep = crs - 1;
+        if (before_lf) keep = crs - 1;
         for (size_t k = 0; k < keep; k++) out[wr++] = '\r';
         i += crs;
     }

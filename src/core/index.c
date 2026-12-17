@@ -6,6 +6,7 @@
 #include "index.h"
 
 #include "grow.h"
+#include "blocks.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -165,8 +166,8 @@ int xie_index_parse(xie_index_note *note, const wchar_t *rel, const char *text, 
 
     size_t line_start = 0;
     size_t current_line_end = 0; /* 0 means "not computed for this line yet" */
-    int fence = 0;               /* inside a ``` / ~~~ block */
-    size_t code_ticks = 0;       /* inside an inline span opened by this run */
+    xie_fence fence = {0};
+    size_t code_ticks = 0; /* inside an inline span opened by this run */
     size_t i = 0;
 
     while (i < len) {
@@ -176,19 +177,22 @@ int xie_index_parse(xie_index_note *note, const wchar_t *rel, const char *text, 
              * [[ only" still skips code, or a sample would become a link). */
             size_t j = line_start;
             while (j < len && (text[j] == ' ' || text[j] == '\t')) j++;
-            int ticks =
-                j + 2 < len && ((text[j] == '`' && text[j + 1] == '`' && text[j + 2] == '`') ||
-                                (text[j] == '~' && text[j + 1] == '~' && text[j + 2] == '~'));
-            if (ticks) {
-                fence = !fence;
-                code_ticks = 0;
-                while (i < len && text[i] != '\n') i++;
-                if (i < len) {
-                    i++;
+            if (fence.marker || (j < len && (text[j] == '`' || text[j] == '~'))) {
+                size_t end = line_end(text, len, line_start);
+                int skip = fence.marker != 0;
+                if (!skip)
+                    fence = xie_fence_open(text + line_start, end - line_start);
+                else if (xie_fence_close(text + line_start, end - line_start, fence))
+                    fence.marker = 0;
+                if (skip || fence.marker) {
+                    i = end;
+                    if (i < len && text[i] == '\r') i++;
+                    if (i < len) i++;
                     line_start = i;
                     current_line_end = 0;
+                    code_ticks = 0;
+                    continue;
                 }
-                continue;
             }
         }
 
@@ -197,10 +201,6 @@ int xie_index_parse(xie_index_note *note, const wchar_t *rel, const char *text, 
             line_start = i;
             current_line_end = 0;
             code_ticks = 0;
-            continue;
-        }
-        if (fence) {
-            i++;
             continue;
         }
         if (text[i] == '`') {

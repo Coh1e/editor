@@ -19,7 +19,8 @@
 #include "buffer.h"
 
 typedef struct {
-    char *text; /* decoded buffer text; malloc'd, empty file gives NULL/len 0 */
+    char *text;      /* NUL-terminated on success, including empty files. */
+    size_t capacity; /* allocation in bytes including the terminator */
     size_t len;
     xie_eol eol;
     int bom; /* the file started with EF BB BF (diagnostic only, ADR-0008) */
@@ -30,6 +31,8 @@ typedef struct {
  * occurs, and removes every \r. Returns 0 on success, -1 when out of memory
  * (in which case *img is left empty). */
 int xie_file_decode(const char *bytes, size_t n, xie_file_image *img);
+/* Reserve space in the initial allocation for interactive edits. */
+int xie_file_decode_reserved(const char *bytes, size_t n, size_t spare, xie_file_image *img);
 
 void xie_file_image_init(xie_file_image *img);
 void xie_file_image_free(xie_file_image *img);

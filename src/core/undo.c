@@ -107,8 +107,50 @@ void xie_undo_init(xie_undo *u)
     u->next_id = 1; /* 0 means "before any action" */
 }
 
+void xie_undo_forget(xie_undo *u)
+{
+    for (size_t i = 0; i < u->checkpoint.count; i++) action_free(&u->checkpoint.tail[i]);
+    free(u->checkpoint.tail);
+    memset(&u->checkpoint, 0, sizeof(u->checkpoint));
+}
+
+void xie_undo_checkpoint(xie_undo *u)
+{
+    xie_undo_forget(u);
+    u->checkpoint.active = 1;
+    u->checkpoint.shared = u->count;
+    u->checkpoint.cursor = u->cursor;
+    u->break_pending = 1;
+}
+
+void xie_undo_checkpoint_saved(xie_undo *u, unsigned long long boundary)
+{
+    /* Undoing to the submitted text does not remove newer redo actions. */
+    size_t shared = u->count;
+    while (shared && u->actions[shared - 1].id >= boundary) shared--;
+    size_t at = 0;
+    if (u->save_id) {
+        at = shared;
+        while (at && u->actions[at - 1].id != u->save_id) at--;
+        if (!at) {
+            xie_undo_forget(u);
+            return;
+        }
+    }
+    xie_undo_checkpoint(u);
+    u->checkpoint.shared = shared;
+    u->checkpoint.cursor = at;
+}
+
+int xie_undo_at_checkpoint(const xie_undo *u)
+{
+    return u->checkpoint.active && u->cursor <= u->checkpoint.shared &&
+           u->cursor == u->checkpoint.cursor;
+}
+
 void xie_undo_free(xie_undo *u)
 {
+    xie_undo_forget(u);
     for (size_t i = 0; i < u->count; i++) action_free(&u->actions[i]);
     free(u->actions);
     memset(u, 0, sizeof(*u));
@@ -132,7 +174,20 @@ int xie_undo_record(xie_undo *u, size_t pos, const char *removed, size_t removed
 {
     if (removed_len == 0 && inserted_len == 0) return 0;
 
-    /* A new edit kills the redo branch: there is only one future. */
+    /* A branch may fork repeatedly, each time earlier than before. Save
+     * each displaced original action once, moving ownership of both runs. */
+    if (u->cursor < u->checkpoint.shared) {
+        size_t need = u->checkpoint.count + (u->checkpoint.shared - u->cursor);
+        if (xie_grow((void **)&u->checkpoint.tail, &u->checkpoint.cap, need,
+                     sizeof(*u->checkpoint.tail)) != 0)
+            return -1;
+        while (u->checkpoint.shared > u->cursor) {
+            xie_undo_action *a = &u->actions[--u->checkpoint.shared];
+            u->checkpoint.tail[u->checkpoint.count++] = *a;
+            memset(a, 0, sizeof(*a));
+        }
+    }
+    /* Only one future is visible to ordinary redo. */
     for (size_t i = u->cursor; i < u->count; i++) action_free(&u->actions[i]);
     u->count = u->cursor;
 
@@ -182,6 +237,7 @@ void xie_undo_break(xie_undo *u)
 void xie_undo_mark_saved(xie_undo *u)
 {
     u->save_id = position_id(u);
+    if (u->checkpoint.active) xie_undo_checkpoint(u);
     u->break_pending = 1;
 }
 
@@ -238,6 +294,26 @@ int xie_undo_apply(xie_undo *u, xie_buffer *b, int redo, size_t *caret)
     /* Whatever comes next is a new edit session, not a continuation of the
      * action the cursor moved off: merging across an undo would rewrite
      * history that the save point may refer to. */
+    u->break_pending = 1;
+    return 0;
+}
+
+int xie_undo_restore(xie_undo *u, xie_buffer *b)
+{
+    if (!u->checkpoint.active) return -1;
+    size_t target = u->checkpoint.cursor;
+    size_t shared = u->checkpoint.shared;
+    while (u->cursor > shared || u->cursor > target)
+        if (xie_undo_apply(u, b, 0, NULL)) return -1;
+
+    /* The original actions once fit in this array, and neither it nor the
+     * editor's text buffer shrinks on undo. No snapshot allocation needed. */
+    while (u->count > shared) action_free(&u->actions[--u->count]);
+    while (u->checkpoint.count) u->actions[u->count++] = u->checkpoint.tail[--u->checkpoint.count];
+    u->checkpoint.shared = u->count;
+    while (u->cursor < target)
+        if (xie_undo_apply(u, b, 1, NULL)) return -1;
+    xie_undo_forget(u);
     u->break_pending = 1;
     return 0;
 }

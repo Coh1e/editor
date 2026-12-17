@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "grow.h"
+#include "html.h"
 
 /* ------------------------------------------------------------ text builder */
 
@@ -17,11 +18,23 @@ typedef struct {
     char *data;
     size_t len;
     size_t cap;
+    InlineView *map;
+    const char *source;
 } sbuf;
 
 static int sb_put(sbuf *b, const char *s, size_t n)
 {
     if (n == 0) return 0;
+    if (b->map) {
+        InlineView *v = b->map;
+        size_t off = (size_t)(s - b->source);
+        if (!v->count || v->slices[v->count - 1].replaced ||
+            v->slices[v->count - 1].source + (b->len - v->slices[v->count - 1].visible) != off) {
+            if (xie_grow((void **)&v->slices, &v->capacity, v->count + 1, sizeof(DisplaySlice)))
+                return -1;
+            v->slices[v->count++] = (DisplaySlice){b->len, off, 0};
+        }
+    }
     if (xie_grow((void **)&b->data, &b->cap, b->len + n + 1, 1) != 0) return -1;
     memcpy(b->data + b->len, s, n);
     b->len += n;
@@ -42,6 +55,7 @@ typedef struct {
     xie_display_run *runs;
     size_t nruns;
     size_t cap;
+    InlineMath math;
 } styled;
 
 static int styled_run(styled *s, size_t start, size_t len, unsigned int style)
@@ -116,41 +130,241 @@ static size_t find_stars(const char *s, size_t from, size_t n, size_t len)
     return n;
 }
 
+static int append_math(styled *out, const char *src, size_t n, const InlineView *part)
+{
+    sbuf *b = &out->text;
+    size_t start = b->len;
+    InlineView *v = b->map;
+    if (xie_grow((void **)&v->formulas, &v->formula_capacity, v->nformulas + 1,
+                 sizeof(InlineMathSource)))
+        return -1;
+    v->formulas[v->nformulas++] = (InlineMathSource){out->nruns, (size_t)(src - b->source), n};
+    if (!part->len) {
+        if (sb_put(b, src, n)) return -1;
+        return styled_run(out, start, n, XIE_RUN_MATH_ERROR);
+    }
+    if (xie_grow((void **)&v->slices, &v->capacity, v->count + part->count + 1,
+                 sizeof(DisplaySlice)))
+        return -1;
+    for (size_t i = 0; i < part->count; i++) {
+        DisplaySlice slice = part->slices[i];
+        slice.visible += start;
+        slice.source += (size_t)(src - b->source);
+        v->slices[v->count++] = slice;
+    }
+    v->slices[v->count++] = (DisplaySlice){start + part->len, (size_t)(src - b->source) + n, 0};
+    /* Synthetic text is outside the document. Its mapping was copied above. */
+    b->map = NULL;
+    int rc = sb_put(b, part->text, part->len);
+    b->map = v;
+    return rc ? rc : styled_run(out, start, part->len, XIE_RUN_MATH);
+}
+
+static int remember_link(styled *out, const char *s, size_t start, size_t end, size_t label,
+                         size_t target, size_t len, int wiki)
+{
+    InlineView *v = out->text.map;
+    if (!v) return 0;
+    size_t base = (size_t)(s - out->text.source);
+    if (xie_grow((void **)&v->links, &v->link_capacity, v->nlinks + 1, sizeof(ViewLink))) return -1;
+    v->links[v->nlinks++] = (ViewLink){base + start,  base + end, label, out->text.len - label,
+                                       base + target, len,        wiki,  0};
+    return 0;
+}
+
+static int scan_inline(styled *out, const char *s, size_t n, int depth);
+
+static int generated(sbuf *b, const char *source, size_t bytes, const char *text)
+{
+    InlineView *v = b->map;
+    if (xie_grow((void **)&v->slices, &v->capacity, v->count + 1, sizeof(DisplaySlice))) return -1;
+    v->slices[v->count++] = (DisplaySlice){b->len, (size_t)(source - b->source), bytes};
+    b->map = NULL;
+    int rc = sb_put(b, text, strlen(text));
+    b->map = v;
+    return rc;
+}
+
+typedef struct {
+    const char *name;
+    unsigned style;
+} HtmlStyle;
+static const HtmlStyle tags[] = {
+    {"strong", XIE_RUN_STRONG}, {"b", XIE_RUN_STRONG},    {"em", XIE_RUN_EMPH},
+    {"i", XIE_RUN_EMPH},        {"del", XIE_RUN_STRIKE},  {"s", XIE_RUN_STRIKE},
+    {"strike", XIE_RUN_STRIKE}, {"u", XIE_RUN_UNDERLINE}, {"ins", XIE_RUN_UNDERLINE},
+    {"code", XIE_RUN_CODE},     {"kbd", XIE_RUN_KBD},     {"mark", XIE_RUN_MARK},
+    {"sup", XIE_RUN_SUP},       {"sub", XIE_RUN_SUB}};
+
+static int html_script_text(styled *out, const char *s, size_t n, unsigned style)
+{
+    static const char *upper[] = {"⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷",
+                                  "⁸", "⁹", "⁺", "⁻", "⁼", "⁽", "⁾"};
+    static const char *lower[] = {"₀", "₁", "₂", "₃", "₄", "₅", "₆", "₇",
+                                  "₈", "₉", "₊", "₋", "₌", "₍", "₎"};
+    const char *keys = "0123456789+-=()";
+    for (size_t i = 0; i < n; i++) {
+        const char *p = s[i] ? strchr(keys, s[i]) : NULL;
+        if (!p) {
+            if (sb_put(&out->text, s + i, 1)) return -1;
+        } else if (generated(&out->text, s + i, 1,
+                             (style == XIE_RUN_SUP ? upper : lower)[p - keys]))
+            return -1;
+    }
+    return 0;
+}
+
+/* Only the mapped editor projection consumes HTML. Scanning is bounded
+   even on a line full of unmatched openers. Code and keycaps stay literal. */
+static int html_inline(styled *out, const char *s, size_t n, int depth, size_t *taken)
+{
+    *taken = 0;
+    if (*s == '&') {
+        static const struct {
+            const char *name, *value;
+        } entities[] = {{"&lt;", "<"},   {"&gt;", ">"},  {"&amp;", "&"}, {"&quot;", "\""},
+                        {"&apos;", "'"}, {"&#39;", "'"}, {"&nbsp;", " "}};
+        for (size_t i = 0; i < sizeof entities / sizeof *entities; i++) {
+            size_t len = strlen(entities[i].name);
+            if (n >= len && !memcmp(s, entities[i].name, len)) {
+                *taken = len;
+                return generated(&out->text, s, len, entities[i].value);
+            }
+        }
+        return 0;
+    }
+    size_t limit = n < 8192 ? n : 8192;
+    size_t name = 1;
+    while (name < limit && name <= 7 && !html_space(s[name]) && s[name] != '/' && s[name] != '>')
+        name++;
+    if (name >= limit || name > 7) return 0;
+    if (html_equal(s + 1, name - 1, "br")) {
+        size_t i = name;
+        while (i < limit && html_space(s[i])) i++;
+        if (i < limit && s[i] == '/') i++;
+        if (i >= limit || s[i] != '>') return 0;
+        *taken = i + 1;
+        return generated(&out->text, s, *taken, "\n");
+    }
+    if (s[name] != '>') return 0;
+    const HtmlStyle *tag = NULL;
+    for (size_t i = 0; i < sizeof tags / sizeof *tags; i++)
+        if (html_equal(s + 1, name - 1, tags[i].name)) {
+            tag = &tags[i];
+            break;
+        }
+    if (!tag) return 0;
+    size_t body = name + 1, close = body;
+    unsigned nesting = 1;
+    for (; close + name + 2 <= limit; close++) {
+        if (s[close] != '<') continue;
+        int ending = s[close + 1] == '/';
+        if (s[close + name + ending] != '>' ||
+            !html_equal(s + close + 1 + ending, name - 1, tag->name))
+            continue;
+        if (!ending)
+            nesting++;
+        else if (!--nesting)
+            break;
+    }
+    if (nesting || close == body) return 0;
+    size_t start = out->text.len;
+    int rc;
+    if (tag->style & (XIE_RUN_CODE | XIE_RUN_KBD))
+        rc = sb_put(&out->text, s + body, close - body);
+    else if (tag->style & (XIE_RUN_SUP | XIE_RUN_SUB))
+        rc = html_script_text(out, s + body, close - body, tag->style);
+    else
+        rc = scan_inline(out, s + body, close - body, depth + 1);
+    if (rc) return rc;
+    *taken = close + name + 2;
+    return styled_run(out, start, out->text.len - start, tag->style);
+}
+
+static size_t code_close(const char *s, size_t i, size_t n, size_t *width)
+{
+    size_t open = 1;
+    while (i + open < n && s[i + open] == '`') open++;
+    size_t close = n;
+    for (size_t j = i + open; j + open <= n;) {
+        if (s[j] != '`') {
+            j++;
+            continue;
+        }
+        size_t run = 1;
+        while (j + run < n && s[j + run] == '`') run++;
+        if (run == open) {
+            close = j;
+            break;
+        }
+        j += run;
+    }
+    *width = open;
+    return close;
+}
+
+/* Only isolated pairs delimit highlights. Skip escaped punctuation and
+   complete code spans so their examples cannot close the outer range. */
+static size_t highlight_close(const char *s, size_t i, size_t n)
+{
+    while (i < n) {
+        if (s[i] == '\\' && i + 1 < n) {
+            i += 2;
+        } else if (s[i] == '`') {
+            size_t width;
+            size_t close = code_close(s, i, n, &width);
+            i = (close == n ? i : close) + width;
+        } else if (s[i] == '=') {
+            size_t start = i++;
+            while (i < n && s[i] == '=') i++;
+            if (i - start == 2 && !is_blank_byte(s[start - 1])) return start;
+        } else
+            i++;
+    }
+    return n;
+}
+
 /* Scan s[0..n) into display text + runs. Markers are removed; malformed or
  * unclosed ones stay as literal text. Deliberately not full CommonMark:
  * emphasis does not cross a source line, nested links are not recognised, and
- * entities / images / HTML are left as text. See ADR-0012. */
+ * images are handled by the host. */
 static int scan_inline(styled *out, const char *s, size_t n, int depth)
 {
     if (depth > 4) return sb_put(&out->text, s, n);
+    int marks = out->text.map != NULL;
 
     size_t i = 0;
     while (i < n) {
         char c = s[i];
 
+        if ((c == '<' || c == '&') && out->text.map) {
+            size_t taken;
+            if (html_inline(out, s + i, n - i, depth, &taken)) return -1;
+            if (taken) {
+                i += taken;
+                continue;
+            }
+        }
+        if (c == '$' && out->math && !depth) {
+            InlineView part = {0};
+            size_t taken = out->math(s + i, n - i, &part);
+            int rc = taken ? append_math(out, s + i, taken, &part) : 0;
+            inline_free(&part);
+            if (rc) return -1;
+            if (taken) {
+                i += taken;
+                continue;
+            }
+        }
         if (c == '\\' && i + 1 < n && ascii_punct((unsigned char)s[i + 1])) {
-            if (sb_ch(&out->text, s[i + 1]) != 0) return -1;
+            if (sb_put(&out->text, s + i + 1, 1) != 0) return -1;
             i += 2;
             continue;
         }
 
         if (c == '`') {
-            size_t open = 1;
-            while (i + open < n && s[i + open] == '`') open++;
-            size_t close = n;
-            for (size_t j = i + open; j + open <= n;) {
-                if (s[j] != '`') {
-                    j++;
-                    continue;
-                }
-                size_t run = 1;
-                while (j + run < n && s[j + run] == '`') run++;
-                if (run == open) {
-                    close = j;
-                    break;
-                }
-                j += run;
-            }
+            size_t open;
+            size_t close = code_close(s, i, n, &open);
             if (close < n) {
                 size_t start = out->text.len;
                 if (sb_put(&out->text, s + i + open, close - (i + open)) != 0) return -1;
@@ -193,6 +407,20 @@ static int scan_inline(styled *out, const char *s, size_t n, int depth)
             continue;
         }
 
+        if (marks && c == '=' && i + 2 < n && s[i + 1] == '=' && s[i + 2] != '=' &&
+            (!i || s[i - 1] != '=') && !is_blank_byte(s[i + 2])) {
+            size_t close = highlight_close(s, i + 2, n);
+            if (close < n) {
+                size_t start = out->text.len;
+                if (scan_inline(out, s + i + 2, close - i - 2, depth + 1) ||
+                    styled_run(out, start, out->text.len - start, XIE_RUN_MARK))
+                    return -1;
+                i = close + 2;
+                continue;
+            }
+            marks = 0;
+        }
+
         if (c == '~' && i + 1 < n && s[i + 1] == '~') {
             int opener = i + 2 < n && !is_blank_byte(s[i + 2]);
             size_t close = n;
@@ -215,18 +443,65 @@ static int scan_inline(styled *out, const char *s, size_t n, int depth)
         }
 
         if (c == '[') {
-            size_t mid = find_bytes(s, i + 1, n, "](", 2);
+            if (out->text.map && i + 2 < n && s[i + 1] == '^') {
+                size_t end = i + 2;
+                while (end < n && (unsigned char)s[end] > ' ' && s[end] != '[' && s[end] != ']')
+                    end++;
+                if (end > i + 2 && end < n && s[end] == ']' &&
+                    (end + 1 == n || s[end + 1] != '(')) {
+                    size_t start = out->text.len;
+                    if (sb_put(&out->text, s + i, 1) ||
+                        sb_put(&out->text, s + i + 2, end - i - 1) ||
+                        remember_link(out, s, i, end + 1, start, i + 2, end - i - 2, 0) ||
+                        styled_run(out, start, out->text.len - start, XIE_RUN_LINK))
+                        return -1;
+                    InlineView *v = out->text.map;
+                    v->links[v->nlinks - 1].footnote = 1;
+                    i = end + 1;
+                    continue;
+                }
+            }
+            if (out->text.map && i + 1 < n && s[i + 1] == '[') {
+                size_t close = find_bytes(s, i + 2, n, "]]", 2);
+                if (close < n && close > i + 2) {
+                    size_t alias = find_bytes(s, i + 2, close, "|", 1);
+                    size_t label = alias + 1 < close ? alias + 1 : i + 2;
+                    size_t start = out->text.len;
+                    if (sb_put(&out->text, s + label, close - label) ||
+                        remember_link(out, s, i, close + 2, start, i + 2, alias - i - 2, 1) ||
+                        styled_run(out, start, close - label, XIE_RUN_LINK))
+                        return -1;
+                    i = close + 2;
+                    continue;
+                }
+            }
+            /* Stop at this label's closing bracket. A later link must not
+               swallow an earlier callout marker or an ordinary [word]. */
+            size_t mid = i + 1, nesting = 0;
+            for (; mid < n; mid++) {
+                if (s[mid] == '\\' && mid + 1 < n)
+                    mid++;
+                else if (s[mid] == '[')
+                    nesting++;
+                else if (s[mid] == ']') {
+                    if (!nesting) break;
+                    nesting--;
+                }
+            }
+            if (mid == n || mid + 1 == n || s[mid + 1] != '(') mid = n;
             if (mid < n) {
                 size_t close = find_bytes(s, mid + 2, n, ")", 1);
                 if (close < n) {
                     size_t start = out->text.len;
                     if (scan_inline(out, s + i + 1, mid - (i + 1), depth + 1) != 0) return -1;
+                    if (remember_link(out, s, i, close + 1, start, mid + 2, close - mid - 2, 0))
+                        return -1;
                     if (styled_run(out, start, out->text.len - start, XIE_RUN_LINK) != 0) return -1;
                     i = close + 1;
                     continue;
                 }
             }
-            if (sb_ch(&out->text, '[') != 0) return -1;
+            if (sb_put(&out->text, s + i, 1) != 0) return -1;
             i++;
             continue;
         }
@@ -234,11 +509,14 @@ static int scan_inline(styled *out, const char *s, size_t n, int depth)
         size_t plain = i;
         while (plain < n) {
             char d = s[plain];
+            if ((d == '<' || d == '&') && out->text.map) break;
+            if (d == '$' && out->math && !depth) break;
+            if (marks && d == '=' && plain + 1 < n && s[plain + 1] == '=') break;
             if (d == '\\' || d == '`' || d == '*' || d == '~' || d == '[') break;
             plain++;
         }
         if (plain == i) {
-            if (sb_ch(&out->text, s[i]) != 0) return -1;
+            if (sb_put(&out->text, s + i, 1) != 0) return -1;
             i++;
         } else {
             if (sb_put(&out->text, s + i, plain - i) != 0) return -1;
@@ -246,6 +524,81 @@ static int scan_inline(styled *out, const char *s, size_t n, int depth)
         }
     }
     return 0;
+}
+
+int inline_build(InlineView *v, const char *src, size_t length)
+{
+    return inline_build_math(v, src, length, NULL);
+}
+
+int inline_build_math(InlineView *v, const char *src, size_t length, InlineMath math)
+{
+    ViewCell cell = {0, length, XIE_ALIGN_LEFT};
+    return inline_cells(v, src, &cell, 1, math);
+}
+
+static int build_cells(InlineView *v, const char *src, ViewCell *cells, size_t count,
+                       InlineMath math, size_t callout)
+{
+    styled out = {.math = math};
+    *v = (InlineView){0};
+    out.text.map = v;
+    out.text.source = src;
+    if (callout && (sb_put(&out.text, src + 2, callout) ||
+                    styled_run(&out, 0, callout, XIE_RUN_CALLOUT | XIE_RUN_STRONG)))
+        goto fail;
+    size_t previous = 0;
+    for (size_t i = 0; i < count; i++) {
+        ViewCell cell = cells[i];
+        /* Leave a distinct caret position between adjacent cells. */
+        if (i && generated(&out.text, src + previous, cell.left - previous, " ")) goto fail;
+        cells[i].left = out.text.len;
+        if (scan_inline(&out, src + cell.left, cell.right - cell.left, 0)) goto fail;
+        cells[i].right = out.text.len;
+        previous = cell.right;
+    }
+    v->text = out.text.data;
+    v->len = out.text.len;
+    v->runs = out.runs;
+    v->nruns = out.nruns;
+    for (size_t i = 1; i < v->nruns; i++)
+        if (v->runs[i].start < v->runs[i - 1].start + v->runs[i - 1].len) v->overlapping = 1;
+    return 0;
+fail:
+    styled_free(&out);
+    inline_free(v);
+    return -1;
+}
+
+int inline_cells(InlineView *v, const char *src, ViewCell *cells, size_t count, InlineMath math)
+{
+    return build_cells(v, src, cells, count, math, 0);
+}
+
+int inline_quote(InlineView *v, const char *src, size_t length, InlineMath math)
+{
+    if (length >= 4 && src[0] == '[' && src[1] == '!') {
+        size_t i = 2;
+        while (i < length && ((src[i] >= 'A' && src[i] <= 'Z') ||
+                              (src[i] >= 'a' && src[i] <= 'z') || src[i] == '-'))
+            i++;
+        if (i > 2 && i < length && src[i] == ']' &&
+            (i + 1 == length || src[i + 1] == ' ' || src[i + 1] == '\t')) {
+            ViewCell cell = {.left = i + 1, .right = length};
+            return build_cells(v, src, &cell, 1, math, i - 2);
+        }
+    }
+    return inline_build_math(v, src, length, math);
+}
+
+void inline_free(InlineView *v)
+{
+    free(v->text);
+    free(v->slices);
+    free(v->links);
+    free(v->formulas);
+    free(v->runs);
+    *v = (InlineView){0};
 }
 
 /* Scan a finished string into the output. */
@@ -445,7 +798,7 @@ static int parse_list_block(xie_display_block *b, const char *text, size_t start
         size_t next = line_at(text, end, pos, &le);
         size_t linelen = le - pos;
 
-        size_t marker = xie_list_marker_len(text + pos, linelen);
+        size_t marker = xie_list_item_len(text + pos, linelen);
         if (marker == 0) {
             /* The scanner merges only item lines; a zero marker here means the
              * two rules disagree. Keep the text visible as a paragraph row
@@ -517,7 +870,7 @@ static int parse_code_block(xie_display_block *b, const char *text, size_t start
     size_t pos = 0;
     size_t first_end = 0;
     (void)line_at(text, end, start, &first_end);
-    char marker = xie_fence_open(text + start, first_end - start);
+    xie_fence marker = xie_fence_open(text + start, first_end - start);
 
     pos = start;
     while (pos < end) {
@@ -526,11 +879,11 @@ static int parse_code_block(xie_display_block *b, const char *text, size_t start
         int is_first = pos == start;
         int is_last = next >= end;
 
-        if (is_first && marker != 0) {
+        if (is_first && marker.marker) {
             pos = next;
             continue;
         }
-        if (is_last && marker != 0 && xie_fence_close(text + pos, le - pos, marker)) break;
+        if (is_last && xie_fence_close(text + pos, le - pos, marker)) break;
 
         size_t e = le;
         if (e > pos && text[e - 1] == '\r') e--;

@@ -1,0 +1,32 @@
+set(render_release xie-render-v1)
+set(render_rust 1.100.1)
+set(render_emsdk 7.0.5)
+set(render_merman 2a8f1c69606e5264ea44fac72a330fa972168361)
+set(render_ratex 505481ab2640f2193a3d15d5493ee73692d6ef3b)
+set(render_features ascii,native-fonts,png,all-diagrams,layout-dagre,layout-cytoscape,layout-elk,layout-grid,layout-layered,layout-shoal)
+set(render_targets x86_64-pc-windows-gnu x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+  x86_64-apple-darwin aarch64-apple-darwin wasm32-unknown-emscripten)
+
+function(render_identity triple)
+  if(NOT triple IN_LIST render_targets)
+    message(FATAL_ERROR "Unsupported renderer ABI: ${triple}")
+  endif()
+  set(abi "${triple}")
+  if(triple STREQUAL "wasm32-unknown-emscripten")
+    string(APPEND abi "-${render_emsdk}-wasm-eh")
+  endif()
+  set(render_name "${render_release}-${abi}" PARENT_SCOPE)
+  set(render_info "${render_release}\n${abi}\nmerman=${render_merman}\nratex=${render_ratex}\nrust=${render_rust}\nfeatures=${render_features}\nprofile=release,z,fat,1,debuginfo\n" PARENT_SCOPE)
+endfunction()
+
+# Validate the pair even on a warm cache. The receipt binds the expected
+# platform filename as well as the bytes of this particular build.
+function(render_verify_pair archive output)
+  get_filename_component(name "${archive}" NAME)
+  file(SHA256 "${archive}" digest)
+  file(READ "${archive}.sha256" receipt)
+  if(NOT receipt STREQUAL "${digest}  ${name}\n")
+    message(FATAL_ERROR "Unexpected checksum for ${name}")
+  endif()
+  set(${output} "${digest}" PARENT_SCOPE)
+endfunction()

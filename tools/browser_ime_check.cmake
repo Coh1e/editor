@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.20)
+find_program(chrome NAMES chrome-headless-shell google-chrome google-chrome-stable chromium chromium-browser chrome REQUIRED)
+if(NOT EXISTS "${page}")
+  message(FATAL_ERROR "Missing browser IME probe: ${page}")
+endif()
+file(TO_CMAKE_PATH "${page}" path)
+if(WIN32)
+  string(PREPEND path "/")
+endif()
+string(RANDOM LENGTH 16 nonce)
+set(profile "${CMAKE_CURRENT_BINARY_DIR}/ime-profile-${nonce}")
+execute_process(COMMAND "${chrome}" --headless --disable-gpu --no-first-run
+  "--user-data-dir=${profile}" --virtual-time-budget=5000 --dump-dom "file://${path}"
+  TIMEOUT 30 ENCODING UTF-8 RESULT_VARIABLE status OUTPUT_VARIABLE dom ERROR_VARIABLE errors)
+file(REMOVE_RECURSE "${profile}")
+# Require both nodes after the probe replaces the entire body. A zero exit
+# code also occurs for a failed assertion, or if the WASM never started.
+set(expected "IME DOM OK: pin → 拼音😀")
+string(FIND "${dom}" "<title>${expected}</title>" title)
+string(FIND "${dom}" "<body>${expected}</body>" body)
+if(NOT status STREQUAL "0" OR title LESS 0 OR body LESS 0)
+  string(SUBSTRING "${dom}" 0 400 excerpt)
+  string(SUBSTRING "${errors}" 0 800 diagnostic)
+  message(FATAL_ERROR "Browser IME probe failed (${status})\n${excerpt}\n${diagnostic}")
+endif()
+message(STATUS "${expected}")

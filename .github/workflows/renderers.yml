@@ -1,0 +1,213 @@
+name: Renderer libraries
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified six-platform set to GitHub Releases
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    runs-on: ubuntu-24.04
+    outputs:
+      release: ${{ steps.info.outputs.release }}
+      rust: ${{ steps.info.outputs.rust }}
+      emsdk: ${{ steps.info.outputs.emsdk }}
+      merman: ${{ steps.info.outputs.merman }}
+      ratex: ${{ steps.info.outputs.ratex }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: info
+        run: cmake -P tools/render_ci.cmake
+
+  build:
+    needs: versions
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            target: x86_64-pc-windows-gnu
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: ubuntu-24.04
+            target: wasm32-unknown-emscripten
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 100
+    env:
+      TRIPLE: ${{ matrix.target }}
+      RUST_VERSION: ${{ needs.versions.outputs.rust }}
+      EM_VERSION: ${{ needs.versions.outputs.emsdk }}
+      CARGO_BUILD_JOBS: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: Latias94/merman
+          ref: ${{ needs.versions.outputs.merman }}
+          path: producers/merman
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: erweixin/RaTeX
+          ref: ${{ needs.versions.outputs.ratex }}
+          path: producers/ratex
+          persist-credentials: false
+      - name: Install MinGW x64
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc
+          path-type: inherit
+      - name: Choose GNU tools
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          "$env:MSYS2_LOCATION\ucrt64\bin" >> $env:GITHUB_PATH
+          "CC=gcc" >> $env:GITHUB_ENV
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxkbcommon-dev fonts-noto-cjk
+      - name: Apple archive tools
+        if: runner.os == 'macOS'
+        run: |
+          brew list ninja >/dev/null 2>&1 || brew install ninja
+          brew list llvm >/dev/null 2>&1 || brew install llvm
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+      - name: Install Emscripten
+        if: matrix.target == 'wasm32-unknown-emscripten'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EM_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EM_VERSION"
+      - name: Build both pinned C ABIs
+        shell: bash
+        run: |
+          if [[ "$TRIPLE" == wasm32-* ]]; then source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; fi
+          if [[ "$RUNNER_OS" == Windows ]]; then RUST_VERSION="$RUST_VERSION-x86_64-pc-windows-gnu"; fi
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target "$TRIPLE"
+          export RUSTUP_TOOLCHAIN="$RUST_VERSION"
+          cmake -Dtriple="$TRIPLE" "-Dout=$GITHUB_WORKSPACE/dist" \
+            "-Dmerman=$GITHUB_WORKSPACE/producers/merman" "-Dratex=$GITHUB_WORKSPACE/producers/ratex" \
+            -P tools/render_build.cmake
+      - name: Compile and test the C consumer with the packaged files
+        shell: bash
+        run: |
+          if [[ "$TRIPLE" == wasm32-* ]]; then source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; fi
+          cmake "-Dtriple=$TRIPLE" -Ddist=dist -Dconsumer=consumer -P tools/render_consumer.cmake
+      - name: Check browser input and IndexedDB before upload
+        if: matrix.target == 'wasm32-unknown-emscripten'
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          cmake --build consumer --target browser-ime-check browser-store-check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  verify:
+    needs: [versions, build]
+    runs-on: ubuntu-24.04
+    outputs:
+      digest: ${{ steps.assets.outputs.digest }}
+      receipts: ${{ steps.check.outputs.receipts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: render-*
+          merge-multiple: true
+          path: dist
+      - id: check
+        run: cmake -Dartifacts=dist -P tools/render_ci.cmake
+      - name: Rehearse first download and offline reuse against the merged files
+        env:
+          RECEIPTS: ${{ steps.check.outputs.receipts }}
+        run: cmake "-Dpublished=$RECEIPTS" "-DXIE_RENDER_URL=file://$GITHUB_WORKSPACE/dist" -P tools/render_ci.cmake
+      - id: assets
+        working-directory: dist
+        shell: bash
+        run: |
+          export LC_ALL=C
+          files=(*.tar.gz *.tar.gz.sha256)
+          test "${#files[@]}" -eq 12
+          digest=$(sha256sum "${files[@]}" | sha256sum | cut -c1-64)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-renderers
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: [versions, verify]
+    if: inputs.publish && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-renderers
+          path: dist
+      - name: Check downloaded files against the read-only verification job
+        working-directory: dist
+        shell: bash
+        env:
+          EXPECTED: ${{ needs.verify.outputs.digest }}
+        run: |
+          export LC_ALL=C
+          digest=$(sha256sum *.tar.gz *.tar.gz.sha256 | sha256sum | cut -c1-64)
+          test "$digest" = "$EXPECTED"
+      - name: Publish a separate version without changing the application latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.versions.outputs.release }}
+        run: |
+          gh release create "$TAG" dist/*.tar.gz dist/*.tar.gz.sha256 \
+            --target "$GITHUB_SHA" --latest=false --title "$TAG" \
+            --notes "Merman and RaTeX static libraries, C headers, fonts and licenses. See build.txt for the ABI and pinned revisions."
+
+  check-downloads:
+    needs: [verify, release]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify public Release downloads and offline cache without credentials
+        env:
+          RECEIPTS: ${{ needs.verify.outputs.receipts }}
+        run: cmake "-Dpublished=$RECEIPTS" -P tools/render_ci.cmake

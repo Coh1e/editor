@@ -209,17 +209,20 @@ static void test_row_markers(void)
     CHECK(xie_quote_marker_len("    > x", 7) == 0, "four columns is not a quote");
     CHECK(xie_quote_marker_len("# > x", 5) == 0, "a quoted arrow is not a quote");
 
-    CHECK(xie_fence_open("```c", 4) == '`', "backtick fence opens");
-    CHECK(xie_fence_open("~~~", 3) == '~', "tilde fence opens");
-    CHECK(xie_fence_open("  ```", 5) == '`', "indented fence opens");
-    CHECK(xie_fence_open("```", 3) == '`', "a bare fence opens");
-    CHECK(xie_fence_open("``", 2) == 0, "two backticks is text");
-    CHECK(xie_fence_open("    ```", 7) == 0, "four columns of indent is text");
-    CHECK(xie_fence_open("``` x ```", 9) == '`', "a fence opens on its first run");
-    CHECK(xie_fence_close("```", 3, '`') == 1, "a bare fence closes");
-    CHECK(xie_fence_close("```   ", 6, '`') == 1, "a fence closes with trailing spaces");
-    CHECK(xie_fence_close("```c", 4, '`') == 0, "a fence with an info string does not close");
-    CHECK(xie_fence_close("~~~", 3, '`') == 0, "a fence closes only on its own marker");
+    CHECK(xie_fence_open("```c", 4).marker == '`', "backtick fence opens");
+    CHECK(xie_fence_open("~~~", 3).marker == '~', "tilde fence opens");
+    CHECK(xie_fence_open("  ```", 5).marker == '`', "indented fence opens");
+    CHECK(xie_fence_open("```", 3).marker == '`', "a bare fence opens");
+    CHECK(xie_fence_open("``", 2).marker == 0, "two backticks is text");
+    CHECK(xie_fence_open("    ```", 7).marker == 0, "four columns of indent is text");
+    CHECK(xie_fence_open("``` x ```", 9).marker == '`', "a fence opens on its first run");
+    CHECK(xie_fence_close("```", 3, (xie_fence){'`', 3}) == 1, "a bare fence closes");
+    CHECK(xie_fence_close("```   ", 6, (xie_fence){'`', 3}) == 1,
+          "a fence closes with trailing spaces");
+    CHECK(xie_fence_close("```c", 4, (xie_fence){'`', 3}) == 0,
+          "a fence with an info string does not close");
+    CHECK(xie_fence_close("~~~", 3, (xie_fence){'`', 3}) == 0,
+          "a fence closes only on its own marker");
 
     /* Indentation is one shared rule: columns for the scanner, the content
      * byte offset for the display model. */
@@ -2036,6 +2039,8 @@ static void test_index_parse(void)
     CHECK(index_link_count("x `a` y [[b]] `c`") == 1, "the span does not leak past its close");
     CHECK(index_link_count("```\n[[a]]\n```\n") == 0, "a fenced block holds no link");
     CHECK(index_link_count("~~~\n[[a]]\n~~~\n") == 0, "a tilde fence holds no link");
+    CHECK(index_link_count("~~~~\n~~~\n[[a]]\n```\n[[b]]\n~~~~ note\n[[c]]\n~~~~~\n[[d]]") == 1,
+          "only a matching long closer restores link recognition");
     CHECK(index_link_count("```\n[[a]]\n") == 0, "an unclosed fence holds no link");
     CHECK(index_link_count("```\nx\n```\n[[a]]\n") == 1, "a link after a fence is a link");
     CHECK(index_link_count("  ```\n[[a]]\n  ```\n[[b]]\n") == 1,
