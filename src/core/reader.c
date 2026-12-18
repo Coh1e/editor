@@ -59,7 +59,8 @@ static void pair_notes(Notes *notes)
 }
 
 typedef struct {
-    const char *src, *query;
+    const char *src;
+    char *query;
     char *text;
     size_t used, capacity, line, start, end;
     unsigned level, selected;
@@ -230,9 +231,34 @@ static int collect(MD_TEXTTYPE type, const char *data, MD_SIZE len, void *user)
     return 0;
 }
 
-static char fold(char c)
+/* Fold only comparison keys. Section boundaries remain original byte offsets. */
+static char *section_key(const char *text, size_t len)
 {
-    return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
+    char *key = NULL;
+    size_t used = 0, capacity = 0;
+    if (!len || len >= UINT_MAX) return NULL;
+    while (len) {
+        /* One input scalar can fold to three UTF-8 scalars plus the terminator. */
+        if (used > SIZE_MAX - 13 || xie_grow((void **)&key, &capacity, used + 13, 1)) {
+            free(key);
+            return NULL;
+        }
+        unsigned char c = (unsigned char)*text;
+        if (c < 128) {
+            key[used++] = c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c;
+            text++;
+            len--;
+        } else {
+            unsigned points[3];
+            MD_SIZE consumed;
+            unsigned count = md_fold_next(text, (MD_SIZE)len, &consumed, points);
+            for (unsigned i = 0; i < count; i++) used += scalar(key + used, points[i]);
+            text += consumed;
+            len -= consumed;
+        }
+    }
+    key[used] = 0;
+    return key;
 }
 
 static int leave(MD_BLOCKTYPE type, void *detail, void *user)
@@ -248,13 +274,14 @@ static int leave(MD_BLOCKTYPE type, void *detail, void *user)
                    ? -1
                    : 0;
     }
-    for (size_t i = 0; !s->selected && i < s->used; i++) {
-        size_t j = 0;
-        while (s->query[j] && fold(s->text[i + j]) == fold(s->query[j])) j++;
-        if (!s->query[j]) {
+    if (s->query && !s->selected && s->used) {
+        char *heading = section_key(s->text, s->used);
+        if (!heading) return -1;
+        if (strstr(heading, s->query)) {
             s->start = s->line;
             s->selected = s->level;
         }
+        free(heading);
     }
     s->level = 0;
     return 0;
@@ -396,7 +423,8 @@ int reader_section(const char *src, size_t len, const char *query, size_t *start
     if (len >= UINT_MAX || !*query) return -1;
     size_t skip = bom(src, len);
     skip += metadata(src + skip, len - skip);
-    Section s = {.src = src + skip, .query = query, .end = len - skip};
+    Section s = {.src = src + skip, .query = section_key(query, strlen(query)), .end = len - skip};
+    if (!s.query) return -1;
     MD_PARSER parser = {.flags = READER_DIALECT,
                         .enter_block = enter,
                         .leave_block = leave,
@@ -405,6 +433,7 @@ int reader_section(const char *src, size_t len, const char *query, size_t *start
                         .text = collect};
     int rc = md_parse(s.src, (MD_SIZE)s.end, &parser, &s);
     free(s.text);
+    free(s.query);
     /* Only the intentional stop at a following heading shortens end. */
     if (rc < 0 && s.end == len - skip) return -1;
     if (!s.selected) return 1;

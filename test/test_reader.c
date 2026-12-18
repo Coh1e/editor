@@ -122,6 +122,12 @@ int main(void)
     CHECK(!reader_section(src, strlen(src), "top", &start, &end));
     CHECK(start == 3 && end == strlen(src));
     CHECK(reader_section(src, strlen(src), "missing", &start, &end) == 1);
+    const char *intl = "# Cafe\r\n## **CAF&Eacute;** Straße Москва\r\n### 子节\r\n## End";
+    CHECK(!reader_section(intl, strlen(intl), "fé STRASSE мос", &start, &end));
+    CHECK(start == strlen("# Cafe\r\n") && end == strlen(intl) - strlen("## End"));
+    CHECK(reader_section(intl, strlen(intl), "cafe strasse", &start, &end) == 1);
+    CHECK(!reader_section(intl, strlen(intl), "МОСКВА", &start, &end));
+    CHECK(start == strlen("# Cafe\r\n") && end == strlen(intl) - strlen("## End"));
     src = "Heading\n=======\nText\n#\n";
     CHECK(!reader_section(src, strlen(src), "ead", &start, &end));
     CHECK(start == 0 && end == strlen(src) - 2);

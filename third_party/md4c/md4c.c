@@ -978,6 +978,16 @@ struct MD_UNICODE_FOLD_INFO_tag {
  ***  Helper string manipulations  ***
  *************************************/
 
+/* xie: share the reference-label case tables without folding whitespace. */
+unsigned
+md_fold_next(const MD_CHAR* text, MD_SIZE size, MD_SIZE* consumed, unsigned out[3])
+{
+    MD_UNICODE_FOLD_INFO info;
+    md_get_unicode_fold_info(md_decode_unicode(text, 0, size, consumed), &info);
+    memcpy(out, info.codepoints, info.n_codepoints * sizeof(unsigned));
+    return info.n_codepoints;
+}
+
 /* Fill buffer with copy of the string between 'beg' and 'end' but replace any
  * line breaks with given replacement character.
  *

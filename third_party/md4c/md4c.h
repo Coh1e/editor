@@ -408,6 +408,9 @@ typedef MD_PARSER MD_RENDERER;
  */
 int md_parse(const MD_CHAR* text, MD_SIZE size, const MD_PARSER* parser, void* userdata);
 
+/* xie: fold one character from a nonempty slice, returning the output count. */
+unsigned md_fold_next(const MD_CHAR* text, MD_SIZE size, MD_SIZE* consumed, unsigned out[3]);
+
 
 #ifdef __cplusplus
     }  /* extern "C" { */
