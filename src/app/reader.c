@@ -28,7 +28,7 @@ static int write_bytes(const char *data, size_t len, void *stream)
     return fwrite(data, 1, len, stream) != len;
 }
 
-static int run(FILE *in, FILE *out, const char *query, const Palette *theme)
+static int run(FILE *in, FILE *out, const char *query, const Palette *theme, int text_render)
 {
     size_t len = 0, cap = 8192;
     char *src = malloc(cap);
@@ -49,7 +49,7 @@ static int run(FILE *in, FILE *out, const char *query, const Palette *theme)
         int found = reader_section(src, len, query, &start, &end);
         if (found == 1) rc = 1;
         if (!found && !write_bytes(src + start, end - start, out)) rc = 0;
-    } else if (!export_html(src, len, out, theme)) {
+    } else if (!export_html(src, len, out, theme, text_render)) {
         rc = 0;
     }
 done:
@@ -62,7 +62,7 @@ void reader_help(FILE *stream, const char *program)
     fprintf(stream,
             "%s --check-links [DIR] [--check-external [--external-timeout-secs N]]\n"
             "%s --section NAME [FILE]\n"
-            "%s --export-html [FILE] [--theme NAME] [--output NEW.html]\n",
+            "%s --export-html [FILE] [--theme NAME] [--text-render] [--output NEW.html]\n",
             program, program, program);
 }
 
@@ -97,6 +97,7 @@ int reader_cli(int argc, NotePath **argv, const char *program)
     if (!section && (argc < 2 || !equal(argv[1], "--export-html"))) return -1;
     if (section && (argc < 3 || !argv[2][0])) goto usage;
     const Palette *theme = NULL;
+    int text_render = 0;
     for (int i = section ? 3 : 2; i < argc; i++) {
         if (!section && equal(argv[i], "--theme") && !theme && i + 1 < argc) {
             const ARG *name = argv[++i];
@@ -109,7 +110,9 @@ int reader_cli(int argc, NotePath **argv, const char *program)
             if (!theme) goto usage;
             continue;
         }
-        if (!section && equal(argv[i], "--output") && !dest && i + 1 < argc)
+        if (!section && equal(argv[i], "--text-render") && !text_render)
+            text_render = 1;
+        else if (!section && equal(argv[i], "--output") && !dest && i + 1 < argc)
             dest = argv[++i];
         else if (!path && !(argv[i][0] == '-' && argv[i][1]))
             path = argv[i];
@@ -133,7 +136,7 @@ int reader_cli(int argc, NotePath **argv, const char *program)
 #endif
     FILE *in = path && !equal(path, "-") ? open_file(path, "rb") : stdin;
     FILE *out = in && dest ? open_file(dest, "wbx") : stdout;
-    int rc = in && out ? run(in, out, query, theme ? theme : palettes) : 2;
+    int rc = in && out ? run(in, out, query, theme ? theme : palettes, text_render) : 2;
     if (in && in != stdin) fclose(in);
     if (out && (out == stdout ? fflush(out) : fclose(out))) rc = 2;
 #ifdef _WIN32

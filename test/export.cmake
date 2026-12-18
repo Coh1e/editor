@@ -207,7 +207,51 @@ $\loop$
     message(FATAL_ERROR "Piped macro export differs from file export")
   endif()
 else()
-  check("$x^2$")
+  check("x²")
+endif()
+set(text_input "${CMAKE_CURRENT_BINARY_DIR}/${program}-text.md")
+file(WRITE "${text_input}" [=[
+\newcommand{\sq}[1]{#1^2}
+\newcommand{\loop}{\loop}
+
+$\sq{x}$ and $\alpha < \beta$ and $\loop$ and `$x^2$`
+
+$$y^2$$
+
+~~~tex
+z^2
+~~~
+
+~~~mermaid
+flowchart LR
+  A[Start] --> B[End]
+~~~
+
+~~~mermaid
+invalid <script>
+~~~
+]=])
+execute_process(COMMAND ${emulator} "${reader}" --export-html --text-render -
+  INPUT_FILE "${text_input}" ENCODING UTF-8 OUTPUT_VARIABLE page RESULT_VARIABLE status)
+if(NOT status EQUAL 0 OR page MATCHES "data:image/|<script")
+  message(FATAL_ERROR "Text export failed or produced embedded images or unsafe markup")
+endif()
+check("x²")
+check("α &lt; β")
+check("y²")
+check("z²")
+check([=[$\loop$]=])
+check("<code>$x^2$</code>")
+check("invalid &lt;script&gt;")
+if(diagram)
+  check("Start")
+  check("End")
+  check("┌")
+  if(page MATCHES "flowchart LR")
+    message(FATAL_ERROR "Expected a text diagram, got source")
+  endif()
+else()
+  check("A[Start] --&gt; B[End]")
 endif()
 execute_process(COMMAND ${emulator} "${reader}" --export-html "${input}" --output "${input}"
   RESULT_VARIABLE status ERROR_QUIET)

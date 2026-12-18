@@ -619,7 +619,10 @@ cmake --build build --target xie-reader
 `math`、`tex`、`latex` 围栏内嵌为 PNG 图片。生成的图表和公式无需脚本或联网。
 导出时也会展开文档中独占一行的 `\newcommand` 定义。图片替代文本保留原公式，递归宏回退到源码。
 代码围栏内的定义不影响文档中的其他公式。
-缺库或渲染失败时显示源码。单块超过 1 MiB、公式超过 64 KiB 时跳过对应渲染。
+要让读者直接复制图表和公式，可用 `xie-reader --export-html notes.md --text-render`。
+`xie-tui` 支持同一参数。此时 Merman 输出字符图，常见公式转换为 Unicode，例如
+`$x^2$` 显示为 x²。未链接 RaTeX 时，默认也使用 Unicode 公式。未链接 Merman、
+图表不支持字符绘制或公式转换失败时保留源码。单块超过 1 MiB、公式超过 64 KiB 时跳过对应渲染。
 输入须小于 4 GiB，处理时需要将文件读入内存。
 
 ## 构建与启动

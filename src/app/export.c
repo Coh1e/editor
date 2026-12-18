@@ -7,9 +7,9 @@
 #ifdef XIE_MERMAN
 #include <merman.h>
 #endif
+#include "core/math_text.h"
 #ifdef XIE_RATEX
 #include "formula.h"
-#include "core/math_text.h"
 #define STB_IMAGE_WRITE_STATIC
 #define STBI_WRITE_NO_STDIO
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -18,9 +18,8 @@
 
 typedef struct {
     FILE *out;
-#ifdef XIE_RATEX
+    int text_render;
     MathMacros *macros;
-#endif
 } HtmlExport;
 
 static int write_html(const char *s, size_t n, void *ctx)
@@ -81,7 +80,7 @@ static MermanNativeSlice slice(const void *data, size_t n)
     return (MermanNativeSlice){MERMAN_NATIVE_STRUCT_SIZE(MermanNativeSlice), data, n};
 }
 
-static int diagram(FILE *out, const char *src, size_t len)
+static int diagram(FILE *out, const char *src, size_t len, int text_render)
 {
     MermanNativeApi api = {0};
     MermanNativeApiRequest request = {0};
@@ -101,14 +100,19 @@ static int diagram(FILE *out, const char *src, size_t len)
     if (!ok) return 0;
     MermanNativeOperationRequest op = {0};
     op.struct_size = sizeof op;
-    op.operation = MERMAN_NATIVE_OPERATION_SVG;
+    op.operation = text_render ? MERMAN_NATIVE_OPERATION_ASCII : MERMAN_NATIVE_OPERATION_SVG;
     op.source = slice(src, len);
     op.uri = op.options_json = slice(NULL, 0);
     result = (MermanNativeResult)MERMAN_NATIVE_RESULT_INIT;
     int rc = 0;
     if (!api.execute_collect(engine, &op, &result) && result.data.len &&
-        result.data.len <= 16777216)
-        rc = image(out, "svg+xml", src, len, result.data.data, result.data.len);
+        result.data.len <= 16777216) {
+        if (text_render) {
+            escape(out, (const char *)result.data.data, result.data.len);
+            rc = ferror(out) ? -1 : 1;
+        } else
+            rc = image(out, "svg+xml", src, len, result.data.data, result.data.len);
+    }
     api.result_free(&result);
     api.engine_try_close(engine);
     return rc;
@@ -121,31 +125,51 @@ static int body(const char *lang, int display, const char *src, size_t len, void
     FILE *out = page->out;
     size_t n = lang ? strlen(lang) : 0;
 #ifdef XIE_MERMAN
-    if (lang && html_equal(lang, n, "mermaid")) return diagram(out, src, len);
+    if (lang && html_equal(lang, n, "mermaid")) return diagram(out, src, len, page->text_render);
 #endif
     if (!lang || html_equal(lang, n, "math") || html_equal(lang, n, "latex") ||
         html_equal(lang, n, "tex")) {
-#ifdef XIE_RATEX
-        int w, h, size;
-        unsigned char *pixels = NULL;
         if (len <= 65536) {
             xie_buffer expanded = {0};
-            if (!page->macros)
-                pixels = formula_pixels(src, display, &w, &h);
-            else if (math_expand(page->macros, src, len, &expanded) && expanded.len)
-                pixels = formula_pixels(expanded.data, display, &w, &h);
-            xie_buf_free(&expanded);
-        }
-        if (pixels) {
-            unsigned char *png = stbi_write_png_to_mem(pixels, w * 4, w, h, 4, &size);
-            free(pixels);
-            if (png) {
-                int rc = image(out, "png", src, len, png, (size_t)size);
-                free(png);
-                return rc;
+            const char *expr = src;
+            size_t size = len;
+            int rc = 0;
+            if (page->macros) {
+                if (math_expand(page->macros, src, len, &expanded)) {
+                    expr = expanded.data;
+                    size = expanded.len;
+                } else
+                    size = 0;
             }
-        }
+            int unicode = page->text_render;
+#ifndef XIE_RATEX
+            unicode = 1;
 #endif
+            if (size && unicode) {
+                InlineView value = {0};
+                if (math_convert(expr, 0, size, &value) || math_grid_inline(expr, size, &value)) {
+                    escape(out, value.text, value.len);
+                    rc = ferror(out) ? -1 : 1;
+                }
+                inline_free(&value);
+            }
+#ifdef XIE_RATEX
+            else if (size) {
+                int w, h, bytes;
+                unsigned char *pixels = formula_pixels(expr, display, &w, &h);
+                if (pixels) {
+                    unsigned char *png = stbi_write_png_to_mem(pixels, w * 4, w, h, 4, &bytes);
+                    free(pixels);
+                    if (png) {
+                        rc = image(out, "png", src, len, png, (size_t)bytes);
+                        free(png);
+                    }
+                }
+            }
+#endif
+            xie_buf_free(&expanded);
+            if (rc) return rc;
+        }
         if (lang) return 0;
         const char *mark = display ? "$$" : "$";
         fputs(mark, out);
@@ -172,7 +196,7 @@ static int body(const char *lang, int display, const char *src, size_t len, void
 #endif
 }
 
-int export_html(const char *src, size_t len, FILE *out, const Palette *p)
+int export_html(const char *src, size_t len, FILE *out, const Palette *p, int text_render)
 {
     char css[1024];
     int size = snprintf(css, sizeof css,
@@ -185,8 +209,7 @@ int export_html(const char *src, size_t len, FILE *out, const Palette *p)
                         p->paper, p->ink, p->accent, p->keyword, p->type, p->function, p->number,
                         p->string, p->property, p->comment);
     if (size < 0 || (size_t)size >= sizeof css) return -1;
-    HtmlExport page = {.out = out};
-#ifdef XIE_RATEX
+    HtmlExport page = {.out = out, .text_render = text_render};
     /* CLI input is length-delimited, including when piped. Avoid constructing
        an editing view for documents without macro definitions. */
     for (size_t i = 0; len - i >= 11; i++) {
@@ -203,10 +226,7 @@ int export_html(const char *src, size_t len, FILE *out, const Palette *p)
         }
         break;
     }
-#endif
     int rc = reader_render(src, len, write_html, &page, css, body);
-#ifdef XIE_RATEX
     math_macros_free(page.macros);
-#endif
     return rc;
 }
