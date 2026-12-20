@@ -6714,23 +6714,32 @@ static bool smoke_watch_links(Desktop *d)
     const char *before = d->root;
     d->root = dir;
     bool ok = false;
-    const char original[] = "keep [[Home]]";
-    const char updated[] = "other [[Home]]\nkeep [[Home]]";
+    /* Reference filtering also matches full paths as subsequences. Keep the
+       query specific to the second line even under a directory named keep. */
+    const char query[] = "keep:正文";
+    const char original[] = "keep:正文 [[Home]]";
+    const char updated[] = "other [[Home]]\nkeep:正文 [[Home]]";
+    const char *stage = "initial scan";
     if (!SDL_SaveFile(target, "home", 4) || !SDL_SaveFile(source, original, sizeof original - 1) ||
         !open_doc(d, target) || !check_refs(d, SDLK_G, 1) || d->tree.shown || !reset_watch(d) ||
         !wait_refresh(d) || d->results != 1)
         goto finish;
-    if (edit_replace(&d->filename, "keep", 1) || !paint(d) || d->results != 1 ||
-        !SDL_SaveFile(added, original, sizeof original - 1) || !wait_refresh(d) ||
-        d->results != 2 || d->selected != 1 || !note_same(d->choices[1].path, source) ||
-        strcmp(d->filename.text.data, "keep") || d->catalog.cache.parsed != 1)
+    stage = "filter and add";
+    if (score_path(d->choices[0].path, query) >= 0 || edit_replace(&d->filename, query, 1) ||
+        !paint(d) || d->results != 1 || !SDL_SaveFile(added, original, sizeof original - 1) ||
+        !wait_refresh(d) || d->results != 2 || d->selected != 1 ||
+        !note_same(d->choices[1].path, source) || strcmp(d->filename.text.data, query) ||
+        d->catalog.cache.parsed != 1)
         goto finish;
+    stage = "move filtered reference";
     if (!SDL_SaveFile(source, updated, sizeof updated - 1) || !wait_refresh(d) || d->results != 2 ||
         d->selected != 1 || d->choices[1].ref->line != 2)
         goto finish;
+    stage = "remove filtered reference";
     if (!SDL_RemovePath(added) || !wait_refresh(d) || d->results != 1 || d->selected ||
         !note_same(d->choices[0].path, source))
         goto finish;
+    stage = "graph updates";
     edit_move(&d->filename, 0, 0);
     edit_move(&d->filename, d->filename.text.len, 1);
     if (edit_replace(&d->filename, "", 2)) goto finish;
@@ -6741,6 +6750,7 @@ static bool smoke_watch_links(Desktop *d)
         d->choices[1].incoming != 2)
         goto finish;
     if (!SDL_RemovePath(added) || !wait_refresh(d) || d->results != 1) goto finish;
+    stage = "superseded worker";
     /* Finish a superseded worker after a new request has already published. */
     d->links_dirty = true;
     refresh_links(d);
@@ -6749,6 +6759,7 @@ static bool smoke_watch_links(Desktop *d)
     d->refreshed.worker = NULL;
     if (!publish_links(d) || d->catalog.both || d->results != 2) goto finish;
     key(d, (SDL_KeyboardEvent){.key = SDLK_ESCAPE});
+    stage = "external draft conflict";
     Tab *home = d->tab;
     if (!open_doc(d, source)) goto finish;
     Tab *draft = d->tab;
@@ -6761,6 +6772,9 @@ static bool smoke_watch_links(Desktop *d)
         goto finish;
     ok = true;
 finish:
+    if (!ok)
+        SDL_Log("desktop-watch links: %s, results=%zu selected=%zu", stage, d->results,
+                d->selected);
     watch_stop(d->watch);
     d->watch = NULL;
     catalog_free(&d->refreshed);

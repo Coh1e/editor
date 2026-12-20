@@ -253,7 +253,10 @@ if(NOT EMSCRIPTEN)
   add_test(NAME desktop-vim COMMAND xie-desktop --smoke-vim)
   add_test(NAME desktop-dpi COMMAND xie-desktop --smoke-dpi)
   set_tests_properties(desktop-dpi PROPERTIES ENVIRONMENT "${desktop_env}" TIMEOUT 15)
-  add_test(NAME desktop-watch COMMAND xie-desktop --smoke-watch)
+  # The watch test must distinguish a reference context from a matching parent path.
+  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/watch-keep")
+  add_test(NAME desktop-watch COMMAND xie-desktop --smoke-watch
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/watch-keep")
   if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     include("${CMAKE_CURRENT_LIST_DIR}/watch_test.cmake")
   endif()
