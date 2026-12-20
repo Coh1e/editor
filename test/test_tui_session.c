@@ -78,6 +78,12 @@ static int check_updates(void)
     Project prefs = {0};
     term_preferences_load(&prefs);
     CHECK(prefs.math_mode == MATH_UNICODE && prefs.math_height == 4);
+    CHECK(term_save_choice("config.toml", "mermaid_mode = 'image'\n"));
+    term_preferences_load(&prefs);
+    CHECK(prefs.mermaid_mode == MERMAID_IMAGE);
+    CHECK(term_save_choice("config.toml", "mermaid_mode = \"text\"\n"));
+    term_preferences_load(&prefs);
+    CHECK(prefs.mermaid_mode == MERMAID_TEXT);
     return 0;
 }
 

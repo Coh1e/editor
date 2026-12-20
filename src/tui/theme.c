@@ -109,6 +109,7 @@ enum {
     HYBRID_DEFAULT,
     MERMAID_HEIGHT,
     MATH_HEIGHT,
+    MERMAID_MODE,
     KEYS,
     CONFIG_LIMIT = 16384
 };
@@ -123,7 +124,8 @@ static const char *const keys[KEYS] = {"theme",
                                        "tree_width",
                                        "use_hybrid_by_default",
                                        "mermaid_max_height",
-                                       "math_max_height"};
+                                       "math_max_height",
+                                       "mermaid_mode"};
 
 typedef struct {
     char data[CONFIG_LIMIT + 1];
@@ -151,7 +153,10 @@ static void preference_value(char *out, int key, int value)
         strcpy(out, value ? "\"right\"" : "\"left\"");
     else if (key == SEARCH)
         strcpy(out, value ? "\"full_line\"" : "\"snippet\"");
-    else if (key == MATH_MODE)
+    else if (key == MERMAID_MODE) {
+        static const char *const modes[MERMAID_MODES] = {"auto", "text", "image"};
+        snprintf(out, 64, "\"%s\"", modes[value]);
+    } else if (key == MATH_MODE)
         snprintf(out, 64, "\"%s\"", term_math_name(value));
     else if (key == TABLE_MODE)
         snprintf(out, 64, "\"%s\"", table_mode(value));
@@ -219,7 +224,10 @@ static int preferences_read(Preferences *prefs)
             prefs->value[k] = MATH_UNICODE;
             continue;
         }
-        int count = k == THEME ? COUNT : k == MATH_MODE ? MATH_MODES : 2;
+        int count = k == THEME          ? COUNT
+                    : k == MATH_MODE    ? MATH_MODES
+                    : k == MERMAID_MODE ? MERMAID_MODES
+                                        : 2;
         int i = 0;
         for (; i < count; i++) {
             char expected[64];
@@ -283,6 +291,7 @@ void term_preferences_load(Project *p)
     if (!preferences_read(&prefs)) return;
     if (prefs.end[THEME]) p->theme = prefs.value[THEME];
     if (prefs.end[MATH_MODE]) p->math_mode = prefs.value[MATH_MODE];
+    p->mermaid_mode = prefs.value[MERMAID_MODE];
     if (prefs.end[TABLE_MODE]) p->compact = prefs.value[TABLE_MODE];
     if (prefs.end[TEXT_WIDTH]) p->width = prefs.value[TEXT_WIDTH];
     if (prefs.end[TREE_WIDTH]) p->tree_width = prefs.value[TREE_WIDTH];

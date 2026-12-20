@@ -50,6 +50,7 @@ theme = 'solarized_dark'  # keep
 text_width = 0  # auto
 tree_width = 12
 use_hybrid_by_default = false
+mermaid_mode = "text"
 mermaid_max_height = 5
 math_max_height = 13
 math_mode = "image"
@@ -68,6 +69,7 @@ theme = "dracula"  # keep
 text_width = 42  # auto
 tree_width = 26
 use_hybrid_by_default = false
+mermaid_mode = "text"
 mermaid_max_height = 5
 math_max_height = 13
 math_mode = "auto"
@@ -83,7 +85,7 @@ check_for_updates = false
   foreach(invalid IN ITEMS "theme = 5" "show_file_tree = true" "tree_position = 'bad'"
       "math_mode = 'bad'" "table_mode = 0" "text_width = 10001" "text_width = -1"
       "text_width = 99999999999999999999" "tree_width = 11" "tree_width = 121"
-      "mermaid_max_height = -1" "math_max_height = 10001" "use_hybrid_by_default = 1"
+      "mermaid_mode = 'bad'" "mermaid_max_height = -1" "math_max_height = 10001" "use_hybrid_by_default = 1"
       "tree_width = 024" "tree_width = 20px" "text_width = " "text_width = '42'")
     set(damaged "show_file_tree = true\n${invalid}\n")
     file(WRITE "${config}" "${damaged}")

@@ -238,9 +238,23 @@ static int png_test(void)
     int errors = 0;
     for (size_t i = 0; i < sizeof chart_raster / sizeof *chart_raster; i++)
         errors += chart_pixels(&p, &doc, chart_raster[i], 0);
+    p.charts.mermaid_mode = MERMAID_IMAGE;
     p.charts.mermaid_height = 8;
     errors += chart_pixels(&p, &doc, "flowchart TD\nA[中文] --> B[完成]", 1);
     p.charts.mermaid_height = 0;
+    p.charts.graphics = 0;
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1));
+    CHECK(!p.charts.thread && p.count && !p.rows[0].chart);
+    CHECK(page_render(&p, &doc, "test", 80) && !xie_buf_insert(&p.output, p.output.len, "", 1));
+    CHECK(strstr(p.output.data, "flowchart"));
+    p.charts.graphics = GRAPHICS_KITTY;
+    p.charts.mermaid_mode = MERMAID_TEXT;
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1));
+    CHECK(p.charts.thread);
+    charts_finish(&p.charts);
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 0));
+    CHECK(p.count && p.rows[0].chart && p.rows[0].chart->rows && !p.rows[0].chart->pixels);
+    p.charts.mermaid_mode = MERMAID_AUTO;
     errors += chart_pixels(&p, &doc, "sequenceDiagram\nA->>B: hello", 1);
     page_free(&p);
     edit_free(&doc);

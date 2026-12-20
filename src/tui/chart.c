@@ -132,7 +132,9 @@ static void render(void *context)
     const char *digest = MERMAN_NATIVE_ABI_MINIMUM_PREFIX_LAYOUT_DIGEST;
     request.expected_minimum_prefix_layout_digest = slice(digest, strlen(digest));
     if (merman_get_native_api(&request, &api)) return;
-    if (chart->prefer_png && render_png(charts, chart, &api)) return;
+    if (chart->mermaid_mode != MERMAID_TEXT && chart->prefer_png && render_png(charts, chart, &api))
+        return;
+    if (chart->mermaid_mode == MERMAID_IMAGE) return;
     MermanNativeEngineConfig config = {0};
     config.struct_size = sizeof config;
     config.options_json = slice(NULL, 0);
@@ -169,7 +171,8 @@ static void render(void *context)
     }
     api.result_free(&result);
     api.engine_try_close(engine);
-    if (!chart->prefer_png && status == MERMAN_NATIVE_STATUS_UNSUPPORTED_OPERATION)
+    if (chart->mermaid_mode == MERMAID_AUTO && !chart->prefer_png &&
+        status == MERMAN_NATIVE_STATUS_UNSUPPORTED_OPERATION)
         render_png(charts, chart, &api);
 }
 #endif
@@ -344,6 +347,7 @@ static Chart *cached(Charts *c, const char *body, size_t n, int image, int formu
             (!oldest || item->last_used < (*oldest)->last_used))
             oldest = &c->cache[i];
         if (item && item->image == image && item->formula == formula &&
+            (image || formula || item->mermaid_mode == c->mermaid_mode) &&
             (image ? item->generation == c->generation : item->prefer_png == c->graphics) &&
             item->length == n && !memcmp(body, item->source, n))
             return item;
@@ -371,6 +375,7 @@ static Chart *cached(Charts *c, const char *body, size_t n, int image, int formu
     item->image = image;
     item->formula = formula;
     item->prefer_png = c->graphics;
+    item->mermaid_mode = c->mermaid_mode;
     if (!image) item->preview_height = formula ? c->math_height : c->mermaid_height;
     item->generation = c->generation;
     discard(*slot);
@@ -481,6 +486,7 @@ static Chart *lookup(Charts *c, const View *v, const char *src, size_t first, si
     }
     const char *body;
     size_t n;
+    if (c->mermaid_mode == MERMAID_IMAGE && !c->graphics) return NULL;
     if (!view_mermaid_fence(v, src, first, last, &body, &n)) return NULL;
     if (n > 1024 * 1024) return NULL;
     return cached(c, body, n, 0, 0, add);

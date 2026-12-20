@@ -4,13 +4,14 @@
 
 enum { GRAPHICS_TEXT, GRAPHICS_KITTY, GRAPHICS_ITERM, GRAPHICS_SIXEL };
 enum { MATH_AUTO, MATH_UNICODE, MATH_IMAGE, MATH_MODES };
+enum { MERMAID_AUTO, MERMAID_TEXT, MERMAID_IMAGE, MERMAID_MODES };
 
 typedef struct Chart {
     char *source, *text;
     size_t length, *offset, rows;
     int needed, done, manual;
     uint64_t last_used;
-    int image, formula, width, height, uploaded, prefer_png, preview_height;
+    int image, formula, width, height, uploaded, prefer_png, preview_height, mermaid_mode;
     unsigned generation;
     unsigned char *pixels;
 } Chart;
@@ -24,7 +25,7 @@ typedef struct {
     struct DiagramEngine *engine;
     Worker *thread;
     int dirty, graphics, overlay, auto_images, math_mode;
-    int cell_width, cell_height, mermaid_height, math_height;
+    int cell_width, cell_height, mermaid_height, math_height, mermaid_mode;
     char requested[4097];
     uint32_t sent;
     unsigned generation;

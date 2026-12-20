@@ -1857,6 +1857,7 @@ int main(int argc, char **argv)
     if (mode != VIEW_HYBRID || !restored)
         for (size_t i = 0; i < d.tabs.count; i++) d.tabs.items[i]->mode = mode;
     term_theme_set(&d.page.theme, d.project.theme);
+    d.page.charts.mermaid_mode = d.project.mermaid_mode;
     d.page.charts.mermaid_height = d.project.mermaid_height;
     d.page.charts.math_height = d.project.math_height;
     if (d.page.charts.math_mode < 0) d.page.charts.math_mode = d.project.math_mode;
