@@ -3,6 +3,28 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef XIE_BROWSER_DOWNLOAD
+#include "app/browser_download.h"
+
+static int downloads;
+static char filename[64], draft[128];
+
+bool browser_download(const char *name, const void *data, size_t len)
+{
+    if (strlen(name) >= sizeof filename || len >= sizeof draft) return false;
+    strcpy(filename, name);
+    memcpy(draft, data, len);
+    draft[len] = 0;
+    downloads++;
+    return true;
+}
+
+bool test_downloaded(const char *name, const char *content, int count)
+{
+    return count == downloads && !strcmp(name, filename) && !strcmp(content, draft);
+}
+#endif
+
 /* Hold the browser's completion callback until the editor has processed
    the command. Archive contents are exercised separately in browser-store. */
 static void *owner, *stored, *pending;

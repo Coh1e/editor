@@ -7,6 +7,9 @@
 typedef unsigned Handle;
 typedef void (*Callback)(void);
 extern Handle _emval_get_global(const char *);
+extern Handle _emval_new_array(void);
+extern Handle _emval_new_object(void);
+extern void _embind_register_memory_view(const void *, int, const char *);
 extern Handle _emval_get_module_property(const char *);
 extern Handle _emval_get_property(Handle, Handle);
 extern void _emval_set_property(Handle, Handle, Handle);

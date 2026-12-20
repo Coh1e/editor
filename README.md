@@ -387,10 +387,11 @@ cmake --build build/web --target xie-desktop
 构建搜索、会话和笔记恢复测试，再用
 `ctest --test-dir build/web -R "catalog-search|browser-session|browser-store" --output-on-failure`
 通过 Node 运行。Node 用 C 模拟存储回调，覆盖失败与并发变更。
-若 PATH 中有 Chrome Headless Shell、Chrome 或 Chromium，运行
-`cmake --build build/web --target browser-store-check` 检查实际 IndexedDB 事务。
-测试使用临时浏览器配置和独立数据库，先保存含中文和表情的笔记，再重启浏览器核对
-活动文件名和正文。测试结束后清理临时配置。
+在激活 Emscripten SDK 的环境中，将 `emrun` 和 Chrome 或 Chromium 加入 PATH。
+运行 `cmake --build build/web --target browser-store-check` 检查实际 IndexedDB 事务。
+测试在本机回环地址使用独立配置，保存中文和表情后重启浏览器，按回调核对活动文件名、正文及并发写入。
+存储检查也可用 Chrome Headless Shell。运行 `cmake --build build/web --target browser-download-check`
+需要完整版 Chrome 或 Chromium，检查实际下载的中文文件名及文件内容。测试结束后清理临时配置。
 启用 Merman 后，用 `cmake --build build/web --target test_web_diagrams` 构建图表测试，
 再用 `ctest --test-dir build/web -R web-diagrams --output-on-failure` 检查 34 类图表的 WASM 软件渲染。
 启用 RaTeX 后，`cmake --build build/web --target test_web_editor` 构建无窗口编辑器。
@@ -429,6 +430,17 @@ Emscripten 7.0.5 构建在支持 Web Locks 和 `Promise.withResolvers` 的环境
 旧版本、缺少这些接口的浏览器或不安全的 HTTP 站点仍可能在同时保存时互相覆盖。
 保存不会写回本机原文件。刷新会丢失未保存的修改。换站点、切换浏览器配置或清除站点数据可能导致笔记不可访问。
 本地文件地址的存储行为因浏览器而异，请避免在多个页面同时编辑同一份笔记库。
+
+### 下载 Markdown 到本机
+
+在 Emscripten 7.0.5 构建的新版网页中，点右下角“下载”，或按 Ctrl+Shift+M（macOS 也可用
+Cmd+Shift+M）。快捷键被浏览器拦截时请点按钮。若按钮隐藏，先回到正文，结束输入法组合，
+退出 Vim 模式并将窗口宽度调至至少 360 像素。
+
+下载包含活动标签的全部 Markdown 源码和当前未保存修改。即使只选中一段或正在只读预览，
+也会下载全文。文件沿用笔记名，未命名文档默认用 `Untitled.md`。图片保留为原引用，
+不随 Markdown 打包。浏览器决定保存位置、重名处理和下载许可。
+下载不改变未保存标记，也不更新 IndexedDB。要在刷新后继续编辑，请另按 Ctrl+S 保存到浏览器笔记库。
 
 ## 可选的 Mermaid 和数学公式预览
 

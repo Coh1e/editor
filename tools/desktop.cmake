@@ -115,7 +115,7 @@ if(EMSCRIPTEN)
   target_link_libraries(browser-store-dom PRIVATE SDL3::SDL3 xie_edit xie_reader)
   set(store_shell "${CMAKE_CURRENT_SOURCE_DIR}/src/app/browser.html")
   set_target_properties(browser-store-dom PROPERTIES SUFFIX ".html" LINK_DEPENDS "${store_shell}")
-  target_link_options(browser-store-dom PRIVATE "--shell-file" "${store_shell}"
+  target_link_options(browser-store-dom PRIVATE --emrun -sEXIT_RUNTIME=1 "--shell-file" "${store_shell}"
     "-sSINGLE_FILE=1" "-sSINGLE_FILE_BINARY_ENCODE=0" "-sENVIRONMENT=web")
   add_custom_target(browser-store-check
     COMMAND "${CMAKE_COMMAND}" "-Dpage=$<TARGET_FILE:browser-store-dom>"
@@ -180,6 +180,16 @@ if(EMSCRIPTEN)
     add_executable(test_browser_ime test/test_browser_ime.c)
     target_link_options(test_browser_ime PRIVATE -lembind -lc++abi)
     add_test(NAME web-ime COMMAND test_browser_ime)
+    add_executable(browser-download-dom EXCLUDE_FROM_ALL test/browser_download_dom.c
+      src/app/browser_download.c)
+    target_include_directories(browser-download-dom PRIVATE src)
+    set_target_properties(browser-download-dom PROPERTIES SUFFIX ".html" LINK_DEPENDS "${store_shell}")
+    target_link_options(browser-download-dom PRIVATE -lembind -lc++abi --emrun -sEXIT_RUNTIME=1
+      "--shell-file" "${store_shell}" "-sSINGLE_FILE=1" "-sSINGLE_FILE_BINARY_ENCODE=0" "-sENVIRONMENT=web")
+    add_custom_target(browser-download-check
+      COMMAND "${CMAKE_COMMAND}" "-Dpage=$<TARGET_FILE:browser-download-dom>" -Ddownload=ON
+        -P "${CMAKE_CURRENT_LIST_DIR}/browser_store_check.cmake"
+      DEPENDS browser-download-dom VERBATIM)
     add_executable(browser-ime-dom EXCLUDE_FROM_ALL test/browser_ime_dom.c)
     set(ime_shell "${CMAKE_CURRENT_SOURCE_DIR}/src/app/browser.html")
     set_target_properties(browser-ime-dom PROPERTIES SUFFIX ".html" LINK_DEPENDS "${ime_shell}")
@@ -189,7 +199,11 @@ if(EMSCRIPTEN)
       COMMAND "${CMAKE_COMMAND}" "-Dpage=$<TARGET_FILE:browser-ime-dom>"
         -P "${CMAKE_CURRENT_LIST_DIR}/browser_ime_check.cmake"
       DEPENDS browser-ime-dom VERBATIM)
-    target_sources(xie-desktop PRIVATE src/app/browser_ime.c)
+    target_sources(xie-desktop PRIVATE src/app/browser_ime.c src/app/browser_download.c)
+    target_compile_definitions(xie-desktop PRIVATE XIE_BROWSER_DOWNLOAD=1)
+    if(TARGET test_web_editor)
+      target_compile_definitions(test_web_editor PRIVATE XIE_BROWSER_DOWNLOAD=1)
+    endif()
     target_compile_definitions(xie-desktop PRIVATE XIE_BROWSER_IME=1)
     foreach(target IN ITEMS xie-desktop browser-store-dom)
       target_sources(${target} PRIVATE src/app/browser_lock.c)
@@ -197,7 +211,7 @@ if(EMSCRIPTEN)
       target_link_options(${target} PRIVATE -lembind -lc++abi)
     endforeach()
   else()
-    message(WARNING "Browser composition requires the Emscripten 7.0.5 Embind ABI")
+    message(WARNING "Browser composition and Markdown downloads require the Emscripten 7.0.5 Embind ABI")
   endif()
   include("${CMAKE_CURRENT_LIST_DIR}/web_clipboard.cmake")
   set(shell "${CMAKE_CURRENT_SOURCE_DIR}/src/app/browser.html")

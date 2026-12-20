@@ -10,6 +10,9 @@
 #include <unistd.h>
 #include "browser_store.h"
 #include "browser_session.h"
+#ifdef XIE_BROWSER_DOWNLOAD
+#include "browser_download.h"
+#endif
 static Uint32 paste_event;
 #ifdef XIE_BROWSER_IME
 #include "browser_ime.h"
@@ -3393,6 +3396,9 @@ static const char *const shortcuts[][3] = {
     {"Ctrl+N / O", "New / open", "新建 打开"},
     {"Ctrl+S", "Save", "保存"},
     {"Ctrl+Shift+S", "Save as", "另存为"},
+#ifdef XIE_BROWSER_DOWNLOAD
+    {"Ctrl+Shift+M", "Download Markdown", "下载 Markdown"},
+#endif
     {"Ctrl+P", "Switch notes", "切换笔记"},
     {"Ctrl+Shift+P", "Filter open tabs", "标签列表 路径筛选"},
     {"Tabs Ctrl+W", "Close selected tab", "标签列表 关闭选中项"},
@@ -3875,6 +3881,27 @@ static int clipboard_left(Desktop *d)
                ? d->width
                : d->width - 160;
 }
+
+static int actions_left(Desktop *d)
+{
+    int left = clipboard_left(d);
+#ifdef XIE_BROWSER_DOWNLOAD
+    if (left < d->width && d->width >= 360) left -= 80;
+#endif
+    return left;
+}
+
+#ifdef XIE_BROWSER_DOWNLOAD
+static void download_markdown(Desktop *d)
+{
+    const char *name = basename_of(d->tab->path);
+    if (!note_markdown(name)) name = "Untitled.md";
+    xie_buffer out = {0};
+    bool ok = !edit_encode(&d->tab->doc, &out) && browser_download(name, out.data, out.len);
+    xie_buf_free(&out);
+    d->notice = ok ? "Download requested" : "Download unavailable";
+}
+#endif
 #endif
 
 #if defined(__EMSCRIPTEN__) && !defined(XIE_WEB_HEADLESS)
@@ -4128,7 +4155,9 @@ static bool paint(Desktop *d)
             rect(d, left, bottom + 9, 1, 24, accent);
             label(d, left + 17, bottom + 6, "复制", strlen("复制"), selected ? accent : ink);
             label(d, left + 97, bottom + 6, "粘贴", strlen("粘贴"), writable ? accent : ink);
-            SDL_Rect clip = {0, bottom, left - 6, 42};
+            int start = actions_left(d);
+            if (start < left) label(d, start + 17, bottom + 6, "下载", strlen("下载"), accent);
+            SDL_Rect clip = {0, bottom, start - 6, 42};
             SDL_SetRenderClipRect(d->renderer, &clip);
         }
 #endif
@@ -4688,6 +4717,12 @@ static void key(Desktop *d, SDL_KeyboardEvent k)
 {
     bool ctrl = (k.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0;
     bool shift = (k.mod & SDL_KMOD_SHIFT) != 0;
+#ifdef XIE_BROWSER_DOWNLOAD
+    if (ctrl && shift && k.key == SDLK_M && !(k.mod & SDL_KMOD_ALT)) {
+        if (!k.repeat && !d->prompt && !d->composition) download_markdown(d);
+        return;
+    }
+#endif
     Edit *e = active(d);
     size_t a = SDL_min(e->caret, e->anchor), b = SDL_max(e->caret, e->anchor);
     d->notice = NULL;
@@ -5489,6 +5524,12 @@ normal_event:
         if (down && y >= d->height - 42) {
 #ifdef __EMSCRIPTEN__
             int left = clipboard_left(d);
+#ifdef XIE_BROWSER_DOWNLOAD
+            if (x >= actions_left(d) && x < left && y < d->height) {
+                download_markdown(d);
+                return true;
+            }
+#endif
             if (x >= left && x < d->width && y < d->height) {
                 bool copy = x < left + 80;
                 Edit *doc = &d->tab->doc;
@@ -7305,6 +7346,28 @@ static bool smoke_clipboard(Desktop *d)
     d->tab->mode = VIEW_PREVIEW;
     browser_paste(d, "rejected");
     if (strcmp(clip->text.data, "外部\ntext")) return SDL_SetError("External paste in preview");
+#ifdef XIE_BROWSER_DOWNLOAD
+    extern bool test_downloaded(const char *, const char *, int);
+    click.button.x = (float)d->width - 200;
+    if (!event(d, &click) || !test_downloaded("Untitled.md", "外部\ntext", 1) ||
+        xie_undo_clean(&clip->history) || d->tab->path || d->saving)
+        return SDL_SetError("Download preview draft");
+    d->tab->mode = VIEW_SOURCE;
+    d->tab->path = SDL_strdup("/notes/计划.md");
+    if (!d->tab->path) return false;
+    clip->bom = true;
+    clip->eol = XIE_EOL_CRLF;
+    edit_move(clip, 0, 0);
+    edit_move(clip, strlen("外部"), 1);
+    SDL_KeyboardEvent shortcut = {.key = SDLK_M, .mod = SDL_KMOD_CTRL | SDL_KMOD_SHIFT};
+    key(d, shortcut);
+    shortcut.repeat = true;
+    key(d, shortcut);
+    if (!test_downloaded("计划.md", "\xef\xbb\xbf外部\r\ntext", 2) ||
+        xie_undo_clean(&clip->history) || d->saving || clip->anchor ||
+        clip->caret != strlen("外部"))
+        return SDL_SetError("Download full document without saving");
+#endif
     return true;
 }
 #endif
@@ -8482,10 +8545,17 @@ static const char *browser_cut(void *context)
 
 /* Registered after SDL's listeners. Drain the queued gesture before its
    browser activation expires. SDL dispatch remains the sole edit path. */
-static bool browser_copy_key(int type, const EmscriptenKeyboardEvent *k, void *context)
+static bool browser_action_key(int type, const EmscriptenKeyboardEvent *k, void *context)
 {
     (void)type;
     if (!(k->ctrlKey || k->metaKey) || k->altKey) return false;
+#ifdef XIE_BROWSER_DOWNLOAD
+    if (k->shiftKey && !strcmp(k->code, "KeyM")) {
+        Desktop *d = context;
+        if (!d->loading && d->tab && !k->repeat) browser_frame(context);
+        return true;
+    }
+#endif
     bool cut = !strcmp(k->code, "KeyX");
     if (!cut && strcmp(k->code, "KeyC") && strcmp(k->code, "Insert")) return false;
     Desktop *d = context;
@@ -8495,11 +8565,11 @@ static bool browser_copy_key(int type, const EmscriptenKeyboardEvent *k, void *c
     return e->caret == e->anchor || (cut && !d->prompt && d->tab->mode == VIEW_PREVIEW);
 }
 
-static bool browser_copy_click(int type, const EmscriptenMouseEvent *m, void *context)
+static bool browser_action_click(int type, const EmscriptenMouseEvent *m, void *context)
 {
     (void)type;
     Desktop *d = context;
-    if (!m->button && m->targetX >= clipboard_left(d) && m->targetY >= d->height - 42)
+    if (!m->button && m->targetX >= actions_left(d) && m->targetY >= d->height - 42)
         browser_frame(context);
     return false;
 }
@@ -8671,8 +8741,8 @@ int main(int argc, char **argv)
     ime_event = SDL_RegisterEvents(1);
     if (!ime_event || !browser_ime_start(browser_composition)) SDL_Log("Browser IME unavailable");
 #endif
-    emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, &d, false, browser_copy_key);
-    emscripten_set_mousedown_callback("#canvas", &d, false, browser_copy_click);
+    emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, &d, false, browser_action_key);
+    emscripten_set_mousedown_callback("#canvas", &d, false, browser_action_click);
     browser_session_restore(&d.session, d.session_dir, d.root);
     emscripten_set_main_loop_arg(browser_frame, &d, 0, 1);
 #endif

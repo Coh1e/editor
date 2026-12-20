@@ -2,7 +2,13 @@
 
 [v0.3.0](https://github.com/Coh1e/xie/releases/tag/v0.3.0) 为预发行版，标签指向 626da72。按用户决定保留 [v0.2.0](https://github.com/Coh1e/xie/releases/tag/v0.2.0) 为 Latest。仍需实机验收。
 
-## 当前阶段 v0.3.0
+## v0.3.0 后续
+
+- [x] 修复浏览器 IndexedDB 检查偶发提前结束。旧探针在 Chrome 虚拟时间截止时读标题，曾读到 restoring。缩短虚拟预算可复现，原预算本机 5 轮未复现。现在使用 SDK emrun 接收事务完成回调，跨进程核对提交、恢复和写入冲突。反转正文比较后明确拒绝 restore mismatch。并行链接时一次浏览器启动超时，分开后完整 Chrome 连续 5 轮通过。
+- [x] 浏览器增加“下载”和 Ctrl+Shift+M，独立于 Ctrl+S 和库内另存。Node 测试覆盖未保存草稿、预览、选区和重复按键。Chrome for Testing 159 连续 5 轮实际下载计划.md 并比对 UTF-8 BOM、中文、Emoji 和 CRLF。Chrome Headless Shell 没有在指定目录落盘，下载检查使用完整版 Chrome。 使用校验过的 xie-render-v1 正式包后 WASM CTest 22/22。增加阶段诊断后又通过两轮跨进程存储和下载，以及 IME DOM 检查。
+- [ ] 实机由用户执行，见下方 B1 至 B4。旧版 v0.3.0 和 755087f 的测试包不含下载功能。
+
+## v0.3.0 记录
 
 - [x] Windows MinGW 完整版按需加载两组依赖。重链后首次短文编辑 886.86 → 85.06 ms，1 MB 三次 40.94/44.27/40.21 ms，10 MB 两次 89.82/84.18 ms。并发索引 200 键提交 P95 4.65 ms。阶段耗时、资源与渲染对照见 SPEC §7.1。
 - [x] Windows 完整门禁通过。CTest 47 通过，独立窗口站剪贴板跳过。[常规 CI](https://github.com/Coh1e/xie/actions/runs/50599182052/job/156130004642) 三项剪贴板均通过。三种图形协议各 34 张图表通过，关闭按需加载的静态版也通过导出。Linux WSL 25/25。
@@ -112,12 +118,12 @@ WSL Linux 的 tui-fuzz-10m 通过，19,847,280 次编辑、103,392 次索引比�
 5. [ ] **完成 M8 实机验收。** 按第 2、3 项补实机验证。755087f 通过 Windows Core、TUI、无头 IME 和 Linux TUI 各 10 分钟长测。Windows Core 完成 34,677,377 次编辑与 541,835 次索引重建，句柄 63 → 63。TUI 10,430,880 次编辑、54,336 次索引比较，句柄 79 → 79。无头 IME 1,949,842 轮，句柄 145 → 151。Linux TUI 20,829,648 次编辑，108,512 次索引比较，文件描述符 3 → 3。
    - [x] 755087f 修复 macOS 首次磁盘快照可早于 FSEvents 流启动的竞态。见 SPEC §4 中的目录注册说明和 [Intel 运行日志](https://github.com/Coh1e/xie/actions/runs/50602684164/job/156140964664)。对照组确认启动函数先返回，测试通过信号量控制创建流的时机，验证通知后立即改写。watch-start 和 desktop-watch 各 10 次连续通过，常规套件再各通过 1 次。Apple Silicon 与 [Intel 完整版打包测试](https://github.com/Coh1e/xie/actions/runs/50602705288/job/156141059942) 通过。v0.3.0 旧日志只记录 3.09 秒，不能倒推出具体丢失的事件。
    - [x] 独立修复 desktop-watch 的路径干扰。旧查询 keep 会模糊匹配完整路径，工作目录 k-e-e-p、keep 和 watch-packages 失败，k-e-e-x 通过。改用正文专属查询后四个目录均通过，Windows 与 Linux 在固定的 watch-keep 目录各连续通过 5 次。后续若失败，先按断言阶段和等待行号区分过滤与通知。
-   - 六平台测试包来自 755087f，包含监视修复。后续仅调整监视自测数据、诊断和测试目录。WASM 首次 IndexedDB 检查在标题仍为 restoring 时结束，[同提交重跑通过](https://github.com/Coh1e/xie/actions/runs/50602705288/job/156143477992)。未确认首次原因，保留 B2、B3 实机检查。
+   - 755087f 的六平台测试包包含文件监视修复。原 WASM 测试的 [重跑记录](https://github.com/Coh1e/xie/actions/runs/50602705288/job/156143477992) 保留作对照，新的存储检查见上方。
 6. [ ] 逐条复核验收证据后再判断目标是否完成。剩余问题和未验证项继续保留在本文件。
 
 ## 实机验收清单
 
-使用本轮 [Actions 测试包](https://github.com/Coh1e/xie/actions/runs/50602705288) 中相应平台的 `app-*`，解开两层压缩，保留字体、DLL 和其他资源。0.0.0 是测试包标识。v0.3.0 不含此次修复。若产物过期，在修复提交用 `-DXIE_DESKTOP=ON -DXIE_PREBUILT=ON` 构建完整版。
+原生端可使用 [文件监视测试包](https://github.com/Coh1e/xie/actions/runs/50602705288) 中相应平台的 `app-*`，解开两层压缩，保留字体、DLL 和其他资源。浏览器请使用本轮新构建的 `build/web/xie.html` 或本轮 CI 的 `app-wasm32-unknown-emscripten`。0.0.0 是测试包标识。
 
 每组用一份新的临时目录，勿使用真实笔记。可解压随本轮提供的 xie-acceptance.zip。也可自备 Home.md（中文长行、😀、链接、独立公式、Mermaid 流程图和本地 PNG 引用）、Other.md（含一条 `[[Home]]`）、Import.md 和 sample.png。关闭 Vim。每次记录系统和软件版本、键盘布局、输入法、缩放、步骤编号、预期和实际结果。未配备的硬件记为未验。
 
@@ -141,8 +147,9 @@ WSL Linux 的 tui-fuzz-10m 通过，19,847,280 次编辑、103,392 次索引比�
 ### B · 浏览器
 
 - [ ] B1 用独立测试配置，在固定 localhost 或 HTTPS 地址用 Edge、Chrome 打开 xie.html。点击正文后用系统输入法组合、取消、选词和退格，试 Ctrl+S、Ctrl+F、Ctrl+P、Ctrl+1/2/3 和系统复制粘贴。记录浏览器拦截了哪些组合键，检查无重复字、误触命令或丢字。另测状态栏“复制”“粘贴”的页内副本。
-- [ ] B2 拖入 Import.md，修改正文并在编辑模式拖入 sample.png，Ctrl+S 保存，等待 `Saved in browser`，停一秒再刷新、关闭重开。核对文字、图片和标签恢复，本机原文件未被改写。Ctrl+Shift+S 另存为新的 .md 名称，检查库内两份笔记。网页尚无直接下载 Markdown 的入口，不能把库内另存记成文件导出通过。
+- [ ] B2 拖入 Import.md，修改正文并在编辑模式拖入 sample.png，Ctrl+S 保存，等待 `Saved in browser`，停一秒再刷新、关闭重开。核对文字、图片和标签恢复，本机原文件未被改写。Ctrl+Shift+S 另存为新的 .md 名称，检查库内两份笔记。
 - [ ] B3 仅用测试笔记。在支持 Web Locks 的同源双页打开同一已保存版本，A 改写并保存，再让旧页 B 改写并保存。B 应提示 `Workspace changed` 并保留草稿。先复制草稿再刷新，核对 A 未被覆盖。另用临时配置禁止该站点存储并重开，确认提示 `Browser storage unavailable` 且禁用保存。恢复权限重开，核对原笔记。若浏览器未实际阻止 IndexedDB 则记为未验，不清除真实站点数据。
+- [ ] B4 打开已保存的中文名笔记，修改末行但不要保存，选中其中一个字。点击右下角“下载”，用外部文本编辑器打开文件，核对名称和全文，末行应包含修改，图片保留原引用。确认网页的星号和选区仍在，Ctrl+Z 可撤销。再用未命名草稿试 Ctrl+Shift+M，默认名为 Untitled.md。若快捷键被拦截，改点按钮并记录环境。
 
 ## 常用入口
 
@@ -150,4 +157,4 @@ WSL Linux 的 tui-fuzz-10m 通过，19,847,280 次编辑、103,392 次索引比�
 
 - 本地门禁用 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/check.ps1`，应用集成另跑 `ctest --test-dir build --output-on-failure`。
 - 原生完整版用 `cmake -S . -B build -DXIE_DESKTOP=ON -DXIE_PREBUILT=ON`，再运行 `cmake --build build`。终端图表检查用 `cmake --build build --target tui-chart-gallery`。
-- 浏览器用 `emcmake cmake -S . -B build/web -G Ninja -DXIE_DESKTOP=ON -DXIE_PREBUILT=ON`，构建后运行 CTest 及 `browser-ime-check`、`browser-store-check`。浏览器检查需可用的 Chromium 系浏览器。
+- 浏览器用 `emcmake cmake -S . -B build/web -G Ninja -DXIE_DESKTOP=ON -DXIE_PREBUILT=ON`，构建后运行 CTest 及 `browser-ime-check`、`browser-store-check`、`browser-download-check`。需 SDK emrun 和完整版 Chrome 或 Chromium。

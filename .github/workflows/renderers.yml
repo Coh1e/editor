@@ -130,11 +130,11 @@ jobs:
         run: |
           if [[ "$TRIPLE" == wasm32-* ]]; then source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; fi
           cmake "-Dtriple=$TRIPLE" -Ddist=dist -Dconsumer=consumer "-Dreuse_release=$REUSE_RELEASE" "-Dapp_version=$APP_VERSION" -P tools/render_consumer.cmake
-      - name: Check browser input and IndexedDB before upload
+      - name: Check browser input, IndexedDB and Markdown download before upload
         if: matrix.target == 'wasm32-unknown-emscripten'
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
-          cmake --build consumer --target browser-ime-check browser-store-check
+          cmake --build consumer --target browser-ime-check browser-store-check browser-download-check
       - name: Package and test the extracted application
         if: inputs.reuse_release && inputs.app_version != ''
         shell: bash

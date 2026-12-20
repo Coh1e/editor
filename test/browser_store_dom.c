@@ -4,18 +4,18 @@
 #endif
 #include <SDL3/SDL.h>
 #include <emscripten/emscripten.h>
-#include <emscripten/eventloop.h>
+#include <stdio.h>
 #include <string.h>
 
 static const char file[] = "计划.md";
 static const char text[] = "# 计划\n\n你好 😀\n";
 
-static long interval;
-
-static void finish(const char *title)
+static void finish(const char *result)
 {
-    emscripten_clear_interval(interval);
-    emscripten_set_window_title(title);
+    bool success = !strcmp(result, "store committed") || !strcmp(result, "store restored");
+    printf("XIE_IDB_RESULT [%s]\n", result);
+    fflush(stdout);
+    emscripten_force_exit(success ? 0 : 1);
 }
 
 static void saved(void *ctx, BrowserResult result)
@@ -96,6 +96,7 @@ static void ready(void *ctx, const char *active, bool ok)
     if (!ok) {
         finish("restore failed");
     } else if (!active) {
+        puts("IndexedDB: first save");
         if (!browser_store(file, text, sizeof text - 1, ctx, saved)) finish("save rejected");
     } else {
         size_t n = 0;
@@ -108,6 +109,7 @@ static void ready(void *ctx, const char *active, bool ok)
             return;
         }
 #ifdef XIE_WEB_LOCKS
+        puts("IndexedDB: verify competing writer");
         peer = (BrowserLock){ctx, hold, failed, 0};
         if (!browser_lock(&peer, "xie-store-probe")) finish("no Web Locks");
 #else
@@ -116,18 +118,10 @@ static void ready(void *ctx, const char *active, bool ok)
     }
 }
 
-/* Keep the virtual clock from jumping straight to dump-dom's deadline
-   while the browser process is doing real disk IO. */
-static void waiting(void *ctx)
-{
-    (void)ctx;
-}
-
 int main(void)
 {
     if (!SDL_SaveFile("/welcome.md", "welcome", 7)) return 1;
-    emscripten_set_window_title("restoring");
-    interval = emscripten_set_interval(waiting, 4, NULL);
+    puts("IndexedDB: starting restore");
     browser_restore(ready, NULL);
     emscripten_exit_with_live_runtime();
 }
