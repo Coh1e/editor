@@ -4,6 +4,9 @@
 #include "tui/reload.h"
 #include "tui/tabs.h"
 #include "platform/notes.h"
+#ifdef XIE_TEST_MODULES
+#include "core/syntax.h"
+#endif
 #include <stdio.h>
 #include <time.h>
 #include <stdlib.h>
@@ -2667,6 +2670,21 @@ static int fit_boundaries(void)
 int main(int argc, char **argv)
 {
     CHECK(!fit_boundaries());
+#ifdef XIE_TEST_MODULES
+    if (argc == 2 && !strcmp(argv[1], "--lazy")) {
+        CHECK(!GetModuleHandleW(L"xie-project-1.dll"));
+        CHECK(!GetModuleHandleW(L"xie-render-1.dll"));
+        const SyntaxLanguage *lang = syntax_language("c", 1);
+        CHECK(lang && GetModuleHandleW(L"xie-project-1.dll"));
+        unsigned char *roles = syntax_parse(lang, "int x;", 6);
+        CHECK(roles);
+        free(roles);
+        CHECK(!GetModuleHandleW(L"xie-render-1.dll"));
+        CHECK(!formula_test(0));
+        CHECK(GetModuleHandleW(L"xie-render-1.dll"));
+        return 0;
+    }
+#endif
 #ifdef XIE_RATEX
     CHECK(!formula_overflow_test());
     CHECK(!formula_table_test());

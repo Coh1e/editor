@@ -10,7 +10,7 @@ xie 是一款面向中文写作的 Windows 原生 Markdown 编辑器。文档保
 
 | 包名后缀 | 如何运行 |
 | --- | --- |
-| `windows-x64.zip` | 解压整个目录，双击 `xie-desktop.exe`。终端中可运行 `.\xie-tui.exe README.md`。 |
+| `windows-x64.zip` | 解压整个目录，保留同目录下的 DLL 和字体，双击 `xie-desktop.exe`。终端中可运行 `.\xie-tui.exe README.md`。 |
 | `linux-x64.tar.gz`、`linux-arm64.tar.gz` | 在 Ubuntu 24.04 对应架构上用 `tar -xzf 文件名` 解压，进入目录运行 `./xie-desktop README.md` 或 `./xie-tui README.md`。桌面版需图形会话，中文建议安装 fonts-noto-cjk。 |
 | `macos-arm64.tar.gz`、`macos-x64.tar.gz` | Apple Silicon 选 arm64，Intel 选 x64。解压后在终端进入目录，运行 `./xie-desktop README.md` 或 `./xie-tui README.md`。程序未经 Apple 公证。 |
 | `web.zip` | 解压后用新版 Chrome 或 Edge 打开 `xie.html`。持久使用建议通过固定的 HTTPS 地址或 localhost 提供此文件。 |
@@ -444,6 +444,10 @@ RaTeX 图片模式支持用 `\cancel{x}`、`\bcancel{x}`、`\xcancel{x}` 和 `\s
 联网构建时指定 `-DXIE_PREBUILT=ON`，CMake 会自动选择、下载并校验对应平台的包。
 只使用预编译包时，应用构建机无需 Rust、Cargo 或处理 Rust 符号的工具。仍需 C 工具链、CMake
 和应用的其他依赖。桌面和浏览器各用一个构建目录。
+
+Windows MinGW 完整版的终端程序默认按需加载同目录的 `xie-project-1.dll`（语法高亮和 Git）
+和 `xie-render-1.dll`（Mermaid 和公式）。缺少模块时仍能编辑普通文本，HTML 导出保留相应源码。
+需要将这些依赖直接静态链接到终端程序时，配置时加 `-DXIE_TUI_LAZY_RENDER=OFF`。
 
 拿到对应平台的 `.tar.gz` 与同名 `.tar.gz.sha256` 后，可直接指定压缩包。下面以 Windows x64
 MinGW 为例。将文件放在项目根下的 `packages` 目录。

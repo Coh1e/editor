@@ -89,19 +89,63 @@ void *term_clip_encode(const char *text, size_t len)
     return NULL;
 }
 
+/* Clipboard operations run on the UI thread. Keep user32 out of the
+   console startup path, and retain it while window callbacks can run. */
+typedef struct {
+    HWND(WINAPI *create)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE,
+                         LPVOID);
+    BOOL(WINAPI *destroy)(HWND);
+    BOOL(WINAPI *open)(HWND);
+    BOOL(WINAPI *close)(void);
+    BOOL(WINAPI *empty)(void);
+    HANDLE(WINAPI *get)(UINT);
+    HANDLE(WINAPI *set)(UINT, HANDLE);
+} Clipboard;
+
+static const Clipboard *clipboard(void)
+{
+    static Clipboard api;
+    if (api.open) return &api;
+    HMODULE lib = LoadLibraryExW(L"user32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!lib) return NULL;
+    Clipboard next;
+#define LOAD_CLIP(field, name)                                                                     \
+    do {                                                                                           \
+        FARPROC proc = GetProcAddress(lib, name);                                                  \
+        if (!proc) {                                                                               \
+            FreeLibrary(lib);                                                                      \
+            return NULL;                                                                           \
+        }                                                                                          \
+        _Static_assert(sizeof next.field == sizeof proc, "Windows function pointer size");         \
+        memcpy(&next.field, &proc, sizeof proc);                                                   \
+    } while (0)
+    LOAD_CLIP(create, "CreateWindowExW");
+    LOAD_CLIP(destroy, "DestroyWindow");
+    LOAD_CLIP(open, "OpenClipboard");
+    LOAD_CLIP(close, "CloseClipboard");
+    LOAD_CLIP(empty, "EmptyClipboard");
+    LOAD_CLIP(get, "GetClipboardData");
+    LOAD_CLIP(set, "SetClipboardData");
+#undef LOAD_CLIP
+    api = next;
+    return &api;
+}
+
 int term_copy(const char *text, size_t len)
 {
+    const Clipboard *clip = clipboard();
+    if (!clip) return 0;
     HGLOBAL memory = term_clip_encode(text, len);
     if (!memory) return 0;
     /* ConPTY's console window belongs to the host. Own the clipboard
        through a message-only window on this thread's desktop. */
-    HWND window = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, NULL, NULL);
+    HWND window = clip->create(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, NULL, NULL);
     int sent = 0;
-    if (window && OpenClipboard(window)) {
-        sent = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, memory);
-        CloseClipboard();
+    if (window && clip->open(window)) {
+        sent = clip->empty() && clip->set(CF_UNICODETEXT, memory);
+        clip->close();
     }
-    if (window) DestroyWindow(window);
+    if (window) clip->destroy(window);
     if (!sent) GlobalFree(memory);
     return sent;
 }
@@ -132,9 +176,10 @@ char *term_clip_decode(void *memory)
 
 char *term_paste(void)
 {
-    if (!OpenClipboard(NULL)) return NULL;
-    char *result = term_clip_decode(GetClipboardData(CF_UNICODETEXT));
-    CloseClipboard();
+    const Clipboard *clip = clipboard();
+    if (!clip || !clip->open(NULL)) return NULL;
+    char *result = term_clip_decode(clip->get(CF_UNICODETEXT));
+    clip->close();
     return result;
 }
 

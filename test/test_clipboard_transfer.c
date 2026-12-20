@@ -19,7 +19,7 @@ static HGLOBAL data;
 static HWND owner;
 static int opened, cleared, transfers, released, closes;
 
-static BOOL clip_open(HWND window)
+static BOOL WINAPI clip_open(HWND window)
 {
     REQUIRE(!opened);
     if (window) {
@@ -32,7 +32,7 @@ static BOOL clip_open(HWND window)
     return TRUE;
 }
 
-static BOOL clip_empty(void)
+static BOOL WINAPI clip_empty(void)
 {
     REQUIRE(opened && IsWindow(owner));
     if (fault == NO_EMPTY) return FALSE;
@@ -42,7 +42,7 @@ static BOOL clip_empty(void)
     return TRUE;
 }
 
-static HANDLE clip_set(UINT format, HANDLE block)
+static HANDLE WINAPI clip_set(UINT format, HANDLE block)
 {
     REQUIRE(opened && cleared && IsWindow(owner) && format == CF_UNICODETEXT && block);
     REQUIRE(!(GlobalFlags(block) & GMEM_LOCKCOUNT));
@@ -51,13 +51,13 @@ static HANDLE clip_set(UINT format, HANDLE block)
     return data = block;
 }
 
-static HANDLE clip_get(UINT format)
+static HANDLE WINAPI clip_get(UINT format)
 {
     REQUIRE(opened && format == CF_UNICODETEXT);
     return fault == NO_TEXT ? NULL : data;
 }
 
-static BOOL clip_close(void)
+static BOOL WINAPI clip_close(void)
 {
     REQUIRE(opened);
     opened = 0;
@@ -72,14 +72,23 @@ static HGLOBAL release_block(HGLOBAL block)
     return NULL;
 }
 
-#define OpenClipboard clip_open
-#define EmptyClipboard clip_empty
-#define SetClipboardData clip_set
-#define GetClipboardData clip_get
-#define CloseClipboard clip_close
+static FARPROC clip_proc(HMODULE lib, const char *name)
+{
+    if (!strcmp(name, "CreateWindowExW") || !strcmp(name, "DestroyWindow"))
+        return GetProcAddress(lib, name);
+    if (!strcmp(name, "OpenClipboard")) return (FARPROC)clip_open;
+    if (!strcmp(name, "EmptyClipboard")) return (FARPROC)clip_empty;
+    if (!strcmp(name, "SetClipboardData")) return (FARPROC)clip_set;
+    if (!strcmp(name, "GetClipboardData")) return (FARPROC)clip_get;
+    if (!strcmp(name, "CloseClipboard")) return (FARPROC)clip_close;
+    return NULL;
+}
+
+#define GetProcAddress clip_proc
 #define GlobalFree release_block
 #include "../src/tui/terminal.c"
 #undef GlobalFree
+#undef GetProcAddress
 
 int main(void)
 {

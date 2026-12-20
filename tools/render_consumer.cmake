@@ -90,7 +90,7 @@ else()
     test_tui test_syntax test_catalog_search test_reader test_edit test_view test_vim
     COMMAND_ERROR_IS_FATAL ANY)
   execute_process(COMMAND ${build} --target tui-chart-gallery COMMAND_ERROR_IS_FATAL ANY)
-  execute_process(COMMAND ${test} -R "^(desktop-.*|tui-formula|syntax|portable-xie-.*|catalog-search|reader|reader-export|tui-export|edit|view|vim)$"
+  execute_process(COMMAND ${test} -R "^(desktop-.*|tui-formula|tui-lazy|tui-missing|syntax|portable-xie-.*|catalog-search|reader|reader-export|tui-export|edit|view|vim)$"
     COMMAND_ERROR_IS_FATAL ANY)
 endif()
 execute_process(COMMAND ${test} -R "^render-bundle$" COMMAND_ERROR_IS_FATAL ANY)

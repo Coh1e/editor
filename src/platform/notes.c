@@ -44,7 +44,13 @@ int note_launch(const char *target)
     info.lpVerb = L"open";
     info.lpFile = path;
     info.nShow = SW_SHOWNORMAL;
-    int ok = ShellExecuteExW(&info);
+    HMODULE shell = LoadLibraryExW(L"shell32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    FARPROC address = shell ? GetProcAddress(shell, "ShellExecuteExW") : NULL;
+    BOOL(WINAPI * open_target)(SHELLEXECUTEINFOW *);
+    _Static_assert(sizeof address == sizeof open_target, "Windows function pointer size");
+    memcpy(&open_target, &address, sizeof address);
+    int ok = open_target && open_target(&info);
+    if (shell) FreeLibrary(shell);
     free(path);
     return ok;
 }
