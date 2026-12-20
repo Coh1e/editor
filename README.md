@@ -1,5 +1,7 @@
 # xie
 
+[项目文档](docs/README.md)
+
 xie 是一款面向中文写作的 Windows 原生 Markdown 编辑器。文档保存在本地，使用 UTF-8 Markdown 源码。
 
 当前可构建原有 Win32 图形版、独立的 `xie-reader` 命令行工具、`xie-tui` 终端编辑器和可选的 SDL3 编辑器。
@@ -52,7 +54,7 @@ SDL3、SDL_ttf、FreeType、libuv、libgit2、stb_image、Tree-sitter 和语法�
 ```powershell
 cmake --preset default -DXIE_DESKTOP=ON
 cmake --build build --target xie-desktop
-.\build\xie-desktop.exe --root . SPEC.md README.md
+.\build\xie-desktop.exe --root . docs/design/README.md README.md
 ```
 
 Linux 使用 CMake 3.24 以上版本、C 编译器、构建工具和 SDL3 对应的窗口系统开发包。
@@ -65,7 +67,7 @@ Linux x64 和 ARM64 均已验证含图表与公式的完整版。ARM64 使用 QE
 ```sh
 cmake -S . -B build -DXIE_DESKTOP=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target xie-desktop -j
-./build/xie-desktop --root . SPEC.md README.md
+./build/xie-desktop --root . docs/design/README.md README.md
 ```
 
 Linux 上还可使用 Wayland。Ubuntu 构建前需准备 `libwayland-dev`、`libwayland-bin`、
@@ -602,7 +604,7 @@ CMake 会将 Noto 简体中文、符号字体和许可证放入可执行文件�
 
 ```sh
 xie-tui --check-links notes
-xie-tui --section "输入与搜索" SPEC.md
+xie-tui --section "输入与搜索" docs/design/editing/input/README.md
 git show HEAD:README.md | xie-tui --export-html - > preview.html
 ```
 
@@ -613,8 +615,8 @@ git show HEAD:README.md | xie-tui --export-html - > preview.html
 ```powershell
 cmake --build build --target xie-reader
 .\build\xie-reader.exe --check-links notes
-.\build\xie-reader.exe --section "输入与搜索" SPEC.md
-.\build\xie-reader.exe --export-html SPEC.md --theme Dracula --output build/spec.html
+.\build\xie-reader.exe --section "输入与搜索" docs/design/editing/input/README.md
+.\build\xie-reader.exe --export-html docs/design/README.md --theme Dracula --output build/spec.html
 ```
 
 `--check-links` 递归检查指定目录（省略时为当前目录）中的 Markdown 文件，跳过
@@ -1123,5 +1125,5 @@ Kitty 和 WezTerm 可自动识别，滚动离开图片再返回时能恢复显�
 中文宽度按码点估算。
 真实输入法、不同终端字体、macOS 和大文档性能尚未验收。
 
-新版本的功能范围与交付阶段见 [SPEC.md](SPEC.md)。开发约束、检查命令和评审流程见
+新版本的功能范围与交付阶段见 [设计索引](docs/design/README.md)。开发约束、检查命令和评审流程见
 [AGENTS.md](AGENTS.md)。
