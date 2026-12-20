@@ -2,6 +2,13 @@
 
 已从 master 的 fee7750 恢复开发。当前已交付可运行版本，尚未完成逐项验收。
 
+## 当前阶段：从 GitHub Releases 下载可用应用
+
+- [x] 确认现有 xie-render-v1 仅包含渲染库，保留不变。应用使用独立版本 v0.1.0。
+- [x] 复用已发布依赖，打包原生桌面、终端、命令行阅读器及浏览器单文件，附带字体、许可和 README。Windows x64、Linux x64 本地解压后已验证命令行和桌面图形，Web 压缩包校验通过。
+- [ ] master 运行常规检查和六平台应用构建，确认每包都通过解压检查与 SHA-256 校验。
+- [ ] 发布应用并从公开下载地址复核六个包与使用说明。未通过的实机验收继续记录，不宣称正式稳定版。
+
 ## 目标与范围
 
 以 [SPEC.md](SPEC.md) 和 [leboiko/markdown-reader](https://github.com/leboiko/markdown-reader) 的功能并集为目标，先实现功能，暂不以体积为优先。先 TUI，再桌面 GUI 和 WASM，最后做渲染依赖的 CI 预编译与发布。自写应用代码用 C11，第三方库可经 C ABI 使用。桌面不用 WebView，浏览器用 Emscripten，不手写 JS。后续用户指令已恢复 GUI 和 WASM 范围。

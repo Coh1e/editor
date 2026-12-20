@@ -6,6 +6,10 @@ on:
         description: Test consumers against the published release without rebuilding or publishing
         type: boolean
         default: false
+      app_version:
+        description: Optional application version for downloadable artifacts (requires reuse_release)
+        type: string
+        default: ''
       publish:
         description: Publish the verified six-platform set to GitHub Releases
         type: boolean
@@ -55,6 +59,7 @@ jobs:
       RUST_VERSION: ${{ needs.versions.outputs.rust }}
       EM_VERSION: ${{ needs.versions.outputs.emsdk }}
       CARGO_BUILD_JOBS: 3
+      APP_VERSION: ${{ inputs.app_version }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -124,12 +129,23 @@ jobs:
           REUSE_RELEASE: ${{ inputs.reuse_release }}
         run: |
           if [[ "$TRIPLE" == wasm32-* ]]; then source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; fi
-          cmake "-Dtriple=$TRIPLE" -Ddist=dist -Dconsumer=consumer "-Dreuse_release=$REUSE_RELEASE" -P tools/render_consumer.cmake
+          cmake "-Dtriple=$TRIPLE" -Ddist=dist -Dconsumer=consumer "-Dreuse_release=$REUSE_RELEASE" "-Dapp_version=$APP_VERSION" -P tools/render_consumer.cmake
       - name: Check browser input and IndexedDB before upload
         if: matrix.target == 'wasm32-unknown-emscripten'
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           cmake --build consumer --target browser-ime-check browser-store-check
+      - name: Package and test the extracted application
+        if: inputs.reuse_release && inputs.app_version != ''
+        shell: bash
+        run: cmake "-Dversion=$APP_VERSION" "-Dtriple=$TRIPLE" -Dconsumer=consumer -P tools/package_app.cmake
+      - uses: actions/upload-artifact@v4
+        if: inputs.reuse_release && inputs.app_version != ''
+        with:
+          name: app-${{ matrix.target }}
+          path: packages/*
+          if-no-files-found: error
+          compression-level: 0
       - uses: actions/upload-artifact@v4
         if: inputs.reuse_release == false
         with:

@@ -4,6 +4,19 @@ xie 是一款面向中文写作的 Windows 原生 Markdown 编辑器。文档保
 
 当前可构建原有 Win32 图形版、独立的 `xie-reader` 命令行工具、`xie-tui` 终端编辑器和可选的 SDL3 编辑器。
 
+## 下载与打开
+
+在 [GitHub Releases](https://github.com/Coh1e/xie/releases) 中选择应用版本。文件名带 `xie-render` 的包供开发者链接渲染库使用。应用包不需要安装 Rust、CMake 或编译器。
+
+| 包名后缀 | 如何运行 |
+| --- | --- |
+| `windows-x64.zip` | 解压整个目录，双击 `xie-desktop.exe`。终端中可运行 `.\xie-tui.exe README.md`。 |
+| `linux-x64.tar.gz`、`linux-arm64.tar.gz` | 在 Ubuntu 24.04 对应架构上用 `tar -xzf 文件名` 解压，进入目录运行 `./xie-desktop README.md` 或 `./xie-tui README.md`。桌面版需图形会话，中文建议安装 fonts-noto-cjk。 |
+| `macos-arm64.tar.gz`、`macos-x64.tar.gz` | Apple Silicon 选 arm64，Intel 选 x64。解压后在终端进入目录，运行 `./xie-desktop README.md` 或 `./xie-tui README.md`。程序未经 Apple 公证。 |
+| `web.zip` | 解压后用新版 Chrome 或 Edge 打开 `xie.html`。持久使用建议通过固定的 HTTPS 地址或 localhost 提供此文件。 |
+
+保留字体、许可证和可执行文件的相对位置。桌面版可按 Ctrl+N 新建、Ctrl+S 保存。终端首次使用先按 Shift+F1 查看按键，Ctrl+Q 退出。命令行阅读器用 `./xie-reader --help`，Windows 用 `.\xie-reader.exe --help`。网页笔记保存在浏览器中，清理站点数据可能导致丢失，请另存重要文稿。各端仍在实验阶段。
+
 ## 文字高亮与静态 HTML
 
 在 TUI、SDL3 和 WASM 预览中，用 `==重点==` 标记高亮。高亮内可以放粗体、行内代码和链接。

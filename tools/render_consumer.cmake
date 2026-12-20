@@ -51,6 +51,9 @@ render_verify_pair("${dist}/${render_name}.tar.gz" expected)
 string(SUBSTRING "${expected}" 0 16 key)
 set(cache "${consumer}/verify-${key}")
 set(configure "${CMAKE_COMMAND}")
+if(app_version AND NOT reuse_release)
+  message(FATAL_ERROR "Application packages require published renderer libraries")
+endif()
 if(NOT EXISTS "${consumer}/CMakeCache.txt")
   if(triple MATCHES "^wasm32-")
     list(PREPEND configure emcmake)
@@ -65,6 +68,7 @@ if(NOT EXISTS "${consumer}/CMakeCache.txt")
 endif()
 execute_process(COMMAND ${configure} -S "${CMAKE_CURRENT_LIST_DIR}/.." -B "${consumer}"
   -DCMAKE_BUILD_TYPE=Release -DXIE_DESKTOP=ON -DXIE_PREBUILT=ON -DXIE_RENDER_BUNDLE:FILEPATH=
+  "-DXIE_RELEASE_VERSION=${app_version}"
   "-DXIE_RENDER_URL=${mirror}" "-DXIE_RENDER_CACHE:PATH=${cache}" -DXIE_RENDER_SHA256:STRING=
   COMMAND_ERROR_IS_FATAL ANY)
 set(cached "${cache}/${render_name}/${render_name}.tar.gz")
