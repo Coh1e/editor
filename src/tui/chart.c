@@ -371,6 +371,7 @@ static Chart *cached(Charts *c, const char *body, size_t n, int image, int formu
     item->image = image;
     item->formula = formula;
     item->prefer_png = c->graphics;
+    if (!image) item->preview_height = formula ? c->math_height : c->mermaid_height;
     item->generation = c->generation;
     discard(*slot);
     return *slot = item;

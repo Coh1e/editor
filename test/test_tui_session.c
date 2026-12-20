@@ -74,6 +74,10 @@ static int check_updates(void)
     CHECK(term_save_choice("config.toml",
                            "[updates]\ncheck_for_updates = true\ncheck_for_updates = false\n"));
     CHECK(!term_updates_enabled());
+    CHECK(term_save_choice("config.toml", "math_mode = 'text'\nmath_max_height = 1\n"));
+    Project prefs = {0};
+    term_preferences_load(&prefs);
+    CHECK(prefs.math_mode == MATH_UNICODE && prefs.math_height == 4);
     return 0;
 }
 
@@ -88,6 +92,7 @@ int main(int argc, char **argv)
     if (!strcmp(argv[1], "preferences")) {
         CHECK(restored == 1 && p.numbers && p.tree && p.right && p.full_line);
         CHECK(p.width == 72 && p.tree_width == 32);
+        CHECK(p.source_first && p.mermaid_height == 8 && p.math_height == 13);
         CHECK(!strcmp(term_theme_name(p.theme), "Solarized Dark"));
         CHECK(p.math_mode == MATH_IMAGE && !p.compact);
         p.transient = 1;
@@ -106,6 +111,7 @@ int main(int argc, char **argv)
         CHECK(!strcmp(term_theme_name(p.theme), "Dracula"));
         CHECK(p.math_mode == MATH_AUTO && p.compact);
         CHECK(p.width == 10000 && p.tree_width == 120);
+        CHECK(p.source_first && p.mermaid_height == 8 && p.math_height == 13);
         next = p;
         next.width = 42;
         next.tree_width = 26;

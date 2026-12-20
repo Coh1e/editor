@@ -1,6 +1,6 @@
-# xie 功能并集与暂停记录
+# xie 功能并集与验收进度
 
-2026-12-18 收尾。按用户要求暂停功能开发，保留原目标。当前已交付可运行版本，尚未完成逐项验收。
+已从 master 的 fee7750 恢复开发。当前已交付可运行版本，尚未完成逐项验收。
 
 ## 目标与范围
 
@@ -30,6 +30,16 @@
 | `8cb841e` | [Windows 和两种 Mac 的 CI](https://github.com/Coh1e/xie/actions/runs/50192380383) 通过。Windows 本地完整版两个导出入口及无渲染库的基础版阅读器通过。无 Rust 的 WASM 构建 21/21 项通过，Node 另实测标准输入文本导出。 |
 | 终端与浏览器 | WSL Xvfb 下核对 xterm 407、Kitty 0.45.0、WezTerm 的中文、图表、公式和缩放。Kitty 和 WezTerm 另核对滚动与返回。Chrome Headless Shell 验证过 IME DOM 和 IndexedDB 跨进程恢复。具体环境和局限见 SPEC §5、§7、§8。 |
 
+## 功能对照与本轮验证
+
+参考版本固定为 [markdown-reader 9bb3c72](https://github.com/leboiko/markdown-reader/tree/9bb3c721dc770aa76911ae34b463fefdd4c9043c)。本地副本在 build/reference-9bb3c72。
+
+| 范围 | 对照结果与证据 | 尚需核对 |
+| --- | --- | --- |
+| TUI 配置与编辑 | 对照 src/config.rs，补齐默认编辑模式、两种预览高度及公式 text 别名。test/session.cmake、test_tui_session.c、test_pty.c、test_tui.c 覆盖保存、反向切换及高度。Linux 定向测试 7/7 通过。 | Mermaid 的 auto、text、image 选择与文本后端仍需对照。终端行高与按键配置不直接套用到 GUI。 |
+| 阅读器 CLI | 参考 tests 下 section_extract、export_html、check_links。test/export.cmake 增加跨平台标准输入 Unicode 章节与文本导出回归。 | 分开验收桌面界面和浏览器交互，Node 仅验证命令行。 |
+| 预编译依赖 | renderers.yml 增加 reuse_release，只消费已发布包，跳过构建与发布。 | 六平台复测结果待记录。 |
+
 ## 待办与恢复顺序
 
 1. [ ] **继续逐项核对功能并集。** 先记录参考仓库的实际提交，再对照其 README、源码和测试及 SPEC §1 至 §6。上次查到章节提取和文本导出，已补齐两项，尚无完整覆盖结论。逐项记录 TUI、桌面、WASM 的适用性、证据和差异。优先复核配置与会话、快捷键与鼠标、搜索与跳转、表格和图形降级、导出及链接检查。保留现有扩展，区分设计差异与缺失。
@@ -37,7 +47,7 @@
 3. [ ] **单独验收 GUI 与 WASM。** 在原生窗口检查高 DPI、选择与输入法、文件监视、冲突恢复、图片和图表。浏览器实测系统输入法、快捷键拦截、刷新重开、存储失败和文件导入导出。Node 和无头浏览器通过的范围有限，Windows Edge 本机此前未返回 DOM。
 4. [ ] **处理 SPEC §7.1 性能差距。** Windows 重链后冷启动超标，1 MB 首次编辑未稳定达到 50 ms。保留 CreateProcess、入口到首帧、首键提交和实际呈现四段数据，复测大文档及并发索引。旧 GUI 的 bench-check 通过不能证明 TUI 达标。Sixel 缩小时保留细线的图表全量测试增加约 19%，该项包含额外像素检查。
 5. [ ] **完成 M8 验收。** 修复后在同一最终代码版本复跑完整检查、长期资源采样、索引一致性、保存失败恢复及 `fuzz-10m`、`tui-fuzz-10m`、`ime-soak`。历史长测不能替代最终版本或真实输入法。最后两次命令行改动仍需在 Linux 和各预编译包消费端对照复测，不要覆盖已发布的 v1。
-6. [ ] 逐条复核验收证据后再判断目标是否完成。剩余问题和未验证项继续保留在本文件。用户恢复目标前停止开发。
+6. [ ] 逐条复核验收证据后再判断目标是否完成。剩余问题和未验证项继续保留在本文件。
 
 ## 常用入口
 

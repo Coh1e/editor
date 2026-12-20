@@ -131,9 +131,11 @@ int main(int argc, char **argv)
     snprintf(theme, sizeof theme, "%s/config.toml", config);
     snprintf(math, sizeof math, "%s/math.txt", config);
     snprintf(tables, sizeof tables, "%s/tables.txt", config);
+    pid_t pid = 0;
+    FILE *settings = fopen(theme, "wbx");
+    CHECK(settings && fputs("use_hybrid_by_default = false\n", settings) >= 0 && !fclose(settings));
     static const char stream[] = "\xef\xbb\xbf# piped-中文\r\nline-two\r\n";
     int ends[2], result;
-    pid_t pid = 0;
     CHECK(!pipe(ends) && write(ends[1], stream, sizeof stream - 1) == sizeof stream - 1);
     close(ends[1]);
     pid = forkpty(&master, NULL, NULL, &size);
@@ -146,7 +148,10 @@ int main(int argc, char **argv)
     close(ends[0]);
     CHECK(pid > 0 && receive("<stdin>"));
     CHECK(send_keys("\033OQ") && receive("piped-中文"));
-    CHECK(send_keys("i\033[1;9A\005-tail") && receive("中文-tail"));
+    CHECK(send_keys("i") && receive("[1/1] Source"));
+    CHECK(send_keys("\033:q!\r") && receive("Preview"));
+    CHECK(send_keys("I") && receive("[1/1] Hybrid"));
+    CHECK(send_keys("\033[1;9A\005-tail") && receive("中文-tail"));
     CHECK(send_keys("\001start-") && receive("start-# piped"));
     CHECK(send_keys("\001\033[1;6Fone two\027three") && receive("one three"));
     CHECK(send_keys("\033b\033dlast") && receive("one last"));
@@ -157,7 +162,7 @@ int main(int argc, char **argv)
     CHECK(send_keys("\033[1;9B-end") && receive("tail-end"));
     CHECK(send_keys("\033[1;9D\033[127;3u") && receive("first-cleantail-end"));
     CHECK(send_keys("\033:q!\r") && receive("Preview"));
-    CHECK(send_keys("I\023") && receive("Save as"));
+    CHECK(send_keys("i\023") && receive("Save as"));
     CHECK(send_keys(source) && send_keys("\r") && receive("Saved"));
     CHECK(send_keys("\033:wq ") && send_keys(source) && send_keys("\r") && receive("Save failed"));
     CHECK(send_keys("\033:w ") && send_keys(name) && send_keys("\r") && receive("Saved"));
@@ -176,6 +181,7 @@ int main(int argc, char **argv)
     copy = fopen(extra, "rb");
     CHECK(copy && fread(saved, 1, sizeof saved, copy) == sizeof stream - 1 && !fclose(copy));
     CHECK(!memcmp(saved, stream, sizeof stream - 1) && !remove(extra) && !remove(name));
+    CHECK(!remove(theme));
     FILE *home = fopen(name, "wbx");
     CHECK(home && fputs("tree-home", home) >= 0 && !fclose(home));
     pid = launch(argv[1], dir, source, &size);

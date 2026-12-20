@@ -10,7 +10,7 @@ typedef struct Chart {
     size_t length, *offset, rows;
     int needed, done, manual;
     uint64_t last_used;
-    int image, formula, width, height, uploaded, prefer_png;
+    int image, formula, width, height, uploaded, prefer_png, preview_height;
     unsigned generation;
     unsigned char *pixels;
 } Chart;
@@ -24,7 +24,7 @@ typedef struct {
     struct DiagramEngine *engine;
     Worker *thread;
     int dirty, graphics, overlay, auto_images, math_mode;
-    int cell_width, cell_height;
+    int cell_width, cell_height, mermaid_height, math_height;
     char requested[4097];
     uint32_t sent;
     unsigned generation;

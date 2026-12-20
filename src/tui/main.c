@@ -906,8 +906,8 @@ static void preview_key(Editor *d, int ch, int pending)
         tabs->active->preview_edit = 1;
         buffer_checkpoint(tabs->active);
         edit_move(e, e->caret, 0);
-        tabs->active->mode = ch == 'i' ? VIEW_HYBRID : VIEW_SOURCE;
-        if (ch == 'i' && p->cursor < p->count &&
+        tabs->active->mode = (ch == 'i') != d->project.source_first ? VIEW_HYBRID : VIEW_SOURCE;
+        if (tabs->active->mode == VIEW_HYBRID && p->cursor < p->count &&
             cell_begin(&d->cell, &p->view.lines[p->rows[p->cursor].line], e, p->view.math))
             show_cell(d);
         break;
@@ -1857,6 +1857,8 @@ int main(int argc, char **argv)
     if (mode != VIEW_HYBRID || !restored)
         for (size_t i = 0; i < d.tabs.count; i++) d.tabs.items[i]->mode = mode;
     term_theme_set(&d.page.theme, d.project.theme);
+    d.page.charts.mermaid_height = d.project.mermaid_height;
+    d.page.charts.math_height = d.project.math_height;
     if (d.page.charts.math_mode < 0) d.page.charts.math_mode = d.project.math_mode;
     if (d.page.compact_tables < 0) d.page.compact_tables = d.project.compact;
     if (columns >= 0) d.project.width = columns;

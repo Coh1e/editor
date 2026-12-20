@@ -2,6 +2,10 @@ name: Renderer libraries
 on:
   workflow_dispatch:
     inputs:
+      reuse_release:
+        description: Test consumers against the published release without rebuilding or publishing
+        type: boolean
+        default: false
       publish:
         description: Publish the verified six-platform set to GitHub Releases
         type: boolean
@@ -56,12 +60,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/checkout@v7
+        if: inputs.reuse_release == false
         with:
           repository: Latias94/merman
           ref: ${{ needs.versions.outputs.merman }}
           path: producers/merman
           persist-credentials: false
       - uses: actions/checkout@v7
+        if: inputs.reuse_release == false
         with:
           repository: erweixin/RaTeX
           ref: ${{ needs.versions.outputs.ratex }}
@@ -95,6 +101,7 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" install "$EM_VERSION"
           "$RUNNER_TEMP/emsdk/emsdk" activate "$EM_VERSION"
       - name: Build both pinned C ABIs
+        if: inputs.reuse_release == false
         shell: bash
         run: |
           if [[ "$TRIPLE" == wasm32-* ]]; then source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; fi
@@ -113,15 +120,18 @@ jobs:
             -P tools/render_build.cmake
       - name: Compile and test the C consumer with the packaged files
         shell: bash
+        env:
+          REUSE_RELEASE: ${{ inputs.reuse_release }}
         run: |
           if [[ "$TRIPLE" == wasm32-* ]]; then source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; fi
-          cmake "-Dtriple=$TRIPLE" -Ddist=dist -Dconsumer=consumer -P tools/render_consumer.cmake
+          cmake "-Dtriple=$TRIPLE" -Ddist=dist -Dconsumer=consumer "-Dreuse_release=$REUSE_RELEASE" -P tools/render_consumer.cmake
       - name: Check browser input and IndexedDB before upload
         if: matrix.target == 'wasm32-unknown-emscripten'
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           cmake --build consumer --target browser-ime-check browser-store-check
       - uses: actions/upload-artifact@v4
+        if: inputs.reuse_release == false
         with:
           name: render-${{ matrix.target }}
           path: |
@@ -131,6 +141,7 @@ jobs:
           compression-level: 0
 
   verify:
+    if: inputs.reuse_release == false
     needs: [versions, build]
     runs-on: ubuntu-24.04
     outputs:
@@ -171,7 +182,7 @@ jobs:
 
   release:
     needs: [versions, verify]
-    if: inputs.publish && github.ref_name == github.event.repository.default_branch
+    if: inputs.reuse_release == false && inputs.publish && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-24.04
     permissions:
       contents: write

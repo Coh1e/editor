@@ -106,12 +106,24 @@ enum {
     TABLE_MODE,
     TEXT_WIDTH,
     TREE_WIDTH,
+    HYBRID_DEFAULT,
+    MERMAID_HEIGHT,
+    MATH_HEIGHT,
     KEYS,
     CONFIG_LIMIT = 16384
 };
-static const char *const keys[KEYS] = {"theme",         "show_line_numbers", "show_file_tree",
-                                       "tree_position", "search_preview",    "math_mode",
-                                       "table_mode",    "text_width",        "tree_width"};
+static const char *const keys[KEYS] = {"theme",
+                                       "show_line_numbers",
+                                       "show_file_tree",
+                                       "tree_position",
+                                       "search_preview",
+                                       "math_mode",
+                                       "table_mode",
+                                       "text_width",
+                                       "tree_width",
+                                       "use_hybrid_by_default",
+                                       "mermaid_max_height",
+                                       "math_max_height"};
 
 typedef struct {
     char data[CONFIG_LIMIT + 1];
@@ -184,9 +196,9 @@ static int preferences_read(Preferences *prefs)
         char *tail = v + strcspn(v, " \t\r\n#");
         char *rest = tail + strspn(tail, " \t\r");
         if (rest != end && *rest != '#') return 0;
-        if (k == TEXT_WIDTH || k == TREE_WIDTH) {
-            int min_width = k == TEXT_WIDTH ? 0 : 12;
-            int max_width = k == TEXT_WIDTH ? 10000 : 120;
+        if (k == TEXT_WIDTH || k == TREE_WIDTH || k == MERMAID_HEIGHT || k == MATH_HEIGHT) {
+            int min_width = k == TREE_WIDTH ? 12 : 0;
+            int max_width = k == TREE_WIDTH ? 120 : 10000;
             if (tail == v || (tail - v > 1 && *v == '0')) return 0;
             int width = 0;
             for (char *s = v; s < tail; s++) {
@@ -198,6 +210,13 @@ static int preferences_read(Preferences *prefs)
             prefs->start[k] = (size_t)(v - data);
             prefs->end[k] = (size_t)(tail - data);
             prefs->value[k] = width;
+            continue;
+        }
+        if (k == MATH_MODE && tail - v == 6 &&
+            (!memcmp(v, "\"text\"", 6) || !memcmp(v, "'text'", 6))) {
+            prefs->start[k] = (size_t)(v - data);
+            prefs->end[k] = (size_t)(tail - data);
+            prefs->value[k] = MATH_UNICODE;
             continue;
         }
         int count = k == THEME ? COUNT : k == MATH_MODE ? MATH_MODES : 2;
@@ -267,6 +286,11 @@ void term_preferences_load(Project *p)
     if (prefs.end[TABLE_MODE]) p->compact = prefs.value[TABLE_MODE];
     if (prefs.end[TEXT_WIDTH]) p->width = prefs.value[TEXT_WIDTH];
     if (prefs.end[TREE_WIDTH]) p->tree_width = prefs.value[TREE_WIDTH];
+    p->source_first = prefs.end[HYBRID_DEFAULT] && !prefs.value[HYBRID_DEFAULT];
+    if (prefs.end[MERMAID_HEIGHT])
+        p->mermaid_height = prefs.value[MERMAID_HEIGHT] < 8 ? 8 : prefs.value[MERMAID_HEIGHT];
+    if (prefs.end[MATH_HEIGHT])
+        p->math_height = prefs.value[MATH_HEIGHT] < 4 ? 4 : prefs.value[MATH_HEIGHT];
     p->numbers = prefs.value[NUMBERS];
     p->tree = prefs.value[TREE];
     p->right = prefs.value[SIDE];

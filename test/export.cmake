@@ -1,4 +1,32 @@
 get_filename_component(program "${reader}" NAME_WE)
+# Node's virtual filesystem cannot open host fixtures. Exercise the same
+# UTF-8 CLI paths on every target through stdin.
+set(portable "${CMAKE_CURRENT_BINARY_DIR}/${program}-portable.md")
+file(WRITE "${portable}" [=[# Earlier
+## Straße Москва
+$x^2$
+
+~~~mermaid
+flowchart LR
+A[Start] --> B[End]
+~~~
+## Later
+]=])
+execute_process(COMMAND ${emulator} "${reader}" --section "STRASSE мос" -
+  INPUT_FILE "${portable}" ENCODING UTF-8 OUTPUT_VARIABLE selected RESULT_VARIABLE status)
+if(NOT status EQUAL 0 OR NOT selected MATCHES "^## Straße Москва" OR
+    selected MATCHES "Earlier|Later" OR NOT selected MATCHES "flowchart LR")
+  message(FATAL_ERROR "Unexpected Unicode section: ${status} [${selected}]")
+endif()
+if(stdin_only)
+  execute_process(COMMAND ${emulator} "${reader}" --export-html --text-render -
+    INPUT_FILE "${portable}" ENCODING UTF-8 OUTPUT_VARIABLE html RESULT_VARIABLE status)
+  if(NOT status EQUAL 0 OR NOT html MATCHES "x²" OR html MATCHES "data:image/" OR
+      (diagram AND (NOT html MATCHES "┌" OR NOT html MATCHES "Start" OR html MATCHES "flowchart LR")))
+    message(FATAL_ERROR "Unexpected WASM text export: ${status} [${html}]")
+  endif()
+  return()
+endif()
 execute_process(COMMAND ${emulator} "${reader}" --help RESULT_VARIABLE help_status OUTPUT_VARIABLE help)
 if(NOT help_status EQUAL 0 OR NOT help MATCHES "${program} --section")
   message(FATAL_ERROR "Missing noninteractive help for ${program}")

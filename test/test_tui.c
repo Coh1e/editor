@@ -180,6 +180,11 @@ static int chart_pixels(Page *p, Edit *doc, const char *body, int protocol)
     if (!c || !c->pixels) fprintf(stderr, "no diagram pixels for %s\n", body);
     CHECK(c && c->pixels && c->rows && !c->image && !p->chart_error);
     CHECK(c->width > 1 && c->height > 1 && c->width <= 512 && c->height <= 512);
+    if (p->charts.mermaid_height) {
+        CHECK(c->preview_height == p->charts.mermaid_height);
+        CHECK(p->count > 0 && p->count <= (size_t)c->preview_height);
+        CHECK(c->height > c->preview_height * 2);
+    }
     size_t n = (size_t)c->width * c->height;
     /* A transparent diagram canvas hides dark connectors on dark terminals. */
     for (size_t pixel = 0; pixel < n; pixel++) CHECK(c->pixels[4 * pixel + 3] == 255);
@@ -233,7 +238,9 @@ static int png_test(void)
     int errors = 0;
     for (size_t i = 0; i < sizeof chart_raster / sizeof *chart_raster; i++)
         errors += chart_pixels(&p, &doc, chart_raster[i], 0);
+    p.charts.mermaid_height = 8;
     errors += chart_pixels(&p, &doc, "flowchart TD\nA[中文] --> B[完成]", 1);
+    p.charts.mermaid_height = 0;
     errors += chart_pixels(&p, &doc, "sequenceDiagram\nA->>B: hello", 1);
     page_free(&p);
     edit_free(&doc);
@@ -1842,6 +1849,7 @@ static int formula_test(int bench)
 {
     if (!bench) CHECK(!stroke_test());
     Page p = {0};
+    p.charts.math_height = 4;
     Edit doc = {0};
     const char *input = "$$\\frac{1}{\\sqrt{x^2+1}}$$\n\n"
                         "$$\n\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}\n$$\n\n"
@@ -1872,6 +1880,7 @@ static int formula_test(int bench)
         Chart *c = p.rows[i].chart;
         if (!c || p.rows[i].part) continue;
         CHECK(c->formula == (count == 2 ? 1 : 2) && c->pixels && c->width > 10 && c->height > 10);
+        CHECK(c->preview_height == 4 && (i + 4 >= p.count || p.rows[i + 4].chart != c));
         int ink = 0, paper = 0;
         for (int j = 0; j < c->width * c->height; j++) {
             ink |= c->pixels[4 * j] < 128;

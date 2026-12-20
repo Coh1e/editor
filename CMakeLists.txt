@@ -228,6 +228,9 @@ endif()
 if(EMSCRIPTEN)
   target_compile_options(xie-reader PRIVATE -fwasm-exceptions)
   target_link_options(xie-reader PRIVATE -fwasm-exceptions -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=8388608)
+  add_test(NAME reader-stdin COMMAND ${CMAKE_COMMAND}
+    "-Demulator=${CMAKE_CROSSCOMPILING_EMULATOR}" "-Dreader=$<TARGET_FILE:xie-reader>"
+    "-Ddiagram=${export_merman}" -Dstdin_only=ON -P "${CMAKE_CURRENT_SOURCE_DIR}/test/export.cmake")
 else()
   add_test(NAME reader-export COMMAND ${CMAKE_COMMAND}
     "-Demulator=${CMAKE_CROSSCOMPILING_EMULATOR}" "-Dreader=$<TARGET_FILE:xie-reader>" "-Ddiagram=${export_merman}" "-Dmath=${XIE_RATEX_ROOT}"

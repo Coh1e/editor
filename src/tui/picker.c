@@ -136,7 +136,7 @@ static const char *const shortcuts[] = {
     "Preview  gg/G    First / last row",
     "Preview  V / y   Select lines / copy",
     "Preview  yy      Copy current line",
-    "Preview  i / I   Edit hybrid / source",
+    "Preview  i / I   Edit hybrid / source (configurable)",
     "After i / I  Esc then :w :q :wq :q!  Save / return / save and return / discard",
     "Preview  o / f   Outline / anchors",
     "Preview  / / :   Project search / go to line",

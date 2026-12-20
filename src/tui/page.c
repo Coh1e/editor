@@ -150,13 +150,15 @@ static int image_width(const Chart *c, int available)
 {
     int natural = c->formula ? (c->width + 7) / 8 : c->width;
     int w = natural < available ? natural : available;
-    if (w * c->height > 48 * c->width) w = 48 * c->width / c->height;
+    int limit = 2 * (c->preview_height ? c->preview_height : 24);
+    if (w * c->height > limit * c->width) w = limit * c->width / c->height;
     return w > 0 ? w : 1;
 }
 
 static int image_height(const Chart *c, int width)
 {
     int h = (width * c->height + c->width / 2) / c->width;
+    if (c->preview_height && h > 2 * c->preview_height) h = 2 * c->preview_height;
     return h > 0 ? h : 1;
 }
 
@@ -1127,7 +1129,7 @@ static void paint_image(Page *p, const Chart *c, size_t row, int pan, int width,
 {
     unsigned paper = p->theme.index ? palettes[p->theme.index - 1].paper : 0x181818;
     int w = full ? c->width : image_width(c, p->width);
-    int h = image_height(c, w);
+    int h = full ? c->height : image_height(c, w);
     unsigned prev_top = 0, prev_bottom = 0;
     if (selected) literal(p, "\033[7m");
     for (int x = pan; x < w && x - pan < width; x++) {

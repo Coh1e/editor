@@ -836,6 +836,9 @@ show_file_tree = true
 tree_width = 24
 tree_position = "right"
 search_preview = "full_line"
+use_hybrid_by_default = true
+mermaid_max_height = 24
+math_max_height = 24
 math_mode = "image"
 table_mode = "compact"
 ```
@@ -844,6 +847,10 @@ table_mode = "compact"
 树的位置可选 `left`、`right`，搜索预览可选 `snippet`、`full_line`。
 正文宽度 `text_width` 取 0 到 10000，0 表示自动适配。树宽 `tree_width` 取 12 到 120。
 两项都用不带引号的十进制整数，单位为终端列。网络图片自动加载仅对本次运行生效。
+预览中默认按 i 进入混合编辑，按 I 进入源码编辑。将 use_hybrid_by_default 设为 false 可交换两键。
+mermaid_max_height 和 math_max_height 分别限制正文图表和块公式的图片预览行数，默认 24。
+可填 0 到 10000 的整数，分别至少按 8 行和 4 行计算。实际高度还受缩略图尺寸限制。
+math_mode 也接受 "text"，等同于 "unicode"。
 只读取配置文件开头的单行根键，放在任何 `[section]` 之前。文件上限 16 KiB。
 已知键重复或取值错误时忽略这份配置，设置仍可临时生效。修正文件后可再次保存。
 
