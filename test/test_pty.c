@@ -187,6 +187,9 @@ int main(int argc, char **argv)
     pid = launch(argv[1], dir, source, &size);
     CHECK(pid > 0 && receive("piped-中文"));
     CHECK(send_keys("\005") && receive("* live.md"));
+    /* Wheel over the other pane must leave F1 toggling from the original focus. */
+    CHECK(send_keys("\033[<65;50;4M\033OP") && receive("[1/1] Hybrid"));
+    CHECK(send_keys("\033[<64;3;4M\033OP") && receive("Enter Open"));
     CHECK(send_keys("/\t.md") && receive("Paths [2/2 hits]"));
     CHECK(send_keys("\033") && receive("Enter Open"));
     CHECK(send_keys("c") && receive("Theme < Terminal >"));
@@ -581,6 +584,8 @@ int main(int argc, char **argv)
     CHECK(send_keys("\033[19;2~") && receive("Theme < Terminal >"));
     CHECK(send_keys("jjj") && receive("Theme < Dracula >"));
     CHECK(send_keys("\t") && receive("Line numbers < off >"));
+    CHECK(send_keys("k") && receive("Diagram layout < auto >"));
+    CHECK(send_keys("h") && receive("Diagram layout < compact >"));
     CHECK(send_keys("k") && receive("Mermaid < auto >"));
     CHECK(send_keys("l") && receive("Mermaid < text >"));
     CHECK(send_keys("k") && receive("Remote images < on demand >"));
@@ -595,17 +600,20 @@ int main(int argc, char **argv)
     CHECK(send_keys("j") && receive("Remote images < on demand >"));
     CHECK(send_keys("l") && receive("Remote images < auto >"));
     CHECK(send_keys("j") && receive("Mermaid < text >"));
+    CHECK(send_keys("j") && receive("Diagram layout < compact >"));
     CHECK(send_keys("j") && receive("Line numbers < off >"));
     CHECK(send_keys("l") && receive("Line numbers < on >"));
     CHECK(send_keys("\033") && receive("[1/1] Hybrid"));
     CHECK(access(theme, F_OK) != 0 && access(math, F_OK) != 0 && access(tables, F_OK) != 0);
     CHECK(send_keys("\033[19;2~") && receive("Theme < Terminal >"));
     CHECK(send_keys("\t") && receive("Line numbers < off >"));
+    CHECK(send_keys("k") && receive("Diagram layout < auto >"));
+    CHECK(send_keys("l") && receive("Diagram layout < canonical >"));
     CHECK(send_keys("k") && receive("Mermaid < auto >"));
     CHECK(send_keys("h") && receive("Mermaid < image >"));
     CHECK(send_keys("kkkh") && receive("Math < image >"));
     CHECK(send_keys("kl") && receive("Tables < compact >"));
-    CHECK(send_keys("jjjjjl") && receive("Line numbers < on >"));
+    CHECK(send_keys("jjjjjjl") && receive("Line numbers < on >"));
     CHECK(send_keys("jl") && receive("Text width < 89 >"));
     CHECK(send_keys("jjjl") && receive("Tree width < 26 >"));
     CHECK(send_keys("\tjjj\r") && receive("[1/1] Hybrid"));
@@ -635,7 +643,7 @@ int main(int argc, char **argv)
     CHECK(send_keys("jjj") && receive("Tree width < 26 >"));
     CHECK(send_keys("jj") && receive("Math < unicode >"));
     CHECK(send_keys("k") && receive("Tables < wrap >"));
-    CHECK(send_keys("jjjjjl\r") && receive("[1/1] Hybrid"));
+    CHECK(send_keys("jjjjjjl\r") && receive("[1/1] Hybrid"));
     CHECK(send_keys("\021") && receive("\033[?1049l"));
     CHECK(waitpid(pid, &status, 0) == pid);
     pid = 0;
@@ -644,7 +652,8 @@ int main(int argc, char **argv)
     pid = launch(argv[1], dir, NULL, &size);
     CHECK(pid > 0 && receive("[1/2] Source"));
     CHECK(send_keys("\033[19;2~") && receive("Theme < Dracula >"));
-    CHECK(send_keys("\tk") && receive("Mermaid < image >"));
+    CHECK(send_keys("\tk") && receive("Diagram layout < canonical >"));
+    CHECK(send_keys("k") && receive("Mermaid < image >"));
     CHECK(send_keys("kkk") && receive("Math < image >"));
     CHECK(send_keys("k") && receive("Tables < compact >"));
     CHECK(send_keys("\033") && receive("[1/2] Source"));

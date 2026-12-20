@@ -33,6 +33,7 @@ void term_theme_set(TermTheme *t, int index)
     t->index = (index % COUNT + COUNT) % COUNT;
     if (!t->index) return;
     const Palette *p = &palettes[t->index - 1];
+    t->dark = (p->paper >> 16) < 128;
     pair(t->paper, p->ink, p->paper);
     pair(t->panel, p->ink, blend(p->paper, p->accent, 8));
     pair(t->status, p->paper, p->accent);
@@ -110,6 +111,7 @@ enum {
     MERMAID_HEIGHT,
     MATH_HEIGHT,
     MERMAID_MODE,
+    MERMAID_LAYOUT,
     KEYS,
     CONFIG_LIMIT = 16384
 };
@@ -125,7 +127,8 @@ static const char *const keys[KEYS] = {"theme",
                                        "use_hybrid_by_default",
                                        "mermaid_max_height",
                                        "math_max_height",
-                                       "mermaid_mode"};
+                                       "mermaid_mode",
+                                       "mermaid_layout"};
 
 typedef struct {
     char data[CONFIG_LIMIT + 1];
@@ -144,6 +147,12 @@ const char *term_mermaid_name(int mode)
     return names[mode];
 }
 
+const char *term_layout_name(int layout)
+{
+    static const char *const names[LAYOUT_COUNT] = {"auto", "canonical", "compact"};
+    return names[layout];
+}
+
 static void preference_value(char *out, int key, int value)
 {
     if (key == THEME) {
@@ -159,6 +168,8 @@ static void preference_value(char *out, int key, int value)
         strcpy(out, value ? "\"right\"" : "\"left\"");
     else if (key == SEARCH)
         strcpy(out, value ? "\"full_line\"" : "\"snippet\"");
+    else if (key == MERMAID_LAYOUT)
+        snprintf(out, 64, "\"%s\"", term_layout_name(value));
     else if (key == MERMAID_MODE)
         snprintf(out, 64, "\"%s\"", term_mermaid_name(value));
     else if (key == MATH_MODE)
@@ -229,10 +240,11 @@ static int preferences_read(Preferences *prefs)
             prefs->value[k] = MATH_UNICODE;
             continue;
         }
-        int count = k == THEME          ? COUNT
-                    : k == MATH_MODE    ? MATH_MODES
-                    : k == MERMAID_MODE ? MERMAID_MODES
-                                        : 2;
+        int count = k == THEME            ? COUNT
+                    : k == MATH_MODE      ? MATH_MODES
+                    : k == MERMAID_MODE   ? MERMAID_MODES
+                    : k == MERMAID_LAYOUT ? LAYOUT_COUNT
+                                          : 2;
         int i = 0;
         for (; i < count; i++) {
             char expected[64];
@@ -297,6 +309,7 @@ void term_preferences_load(Project *p)
     if (prefs.end[THEME]) p->theme = prefs.value[THEME];
     if (prefs.end[MATH_MODE]) p->math_mode = prefs.value[MATH_MODE];
     p->mermaid_mode = prefs.value[MERMAID_MODE];
+    p->mermaid_layout = prefs.value[MERMAID_LAYOUT];
     if (prefs.end[TABLE_MODE]) p->compact = prefs.value[TABLE_MODE];
     if (prefs.end[TEXT_WIDTH]) p->width = prefs.value[TEXT_WIDTH];
     if (prefs.end[TREE_WIDTH]) p->tree_width = prefs.value[TREE_WIDTH];
@@ -322,6 +335,8 @@ int term_preferences_save(const Project *before, const Project *after)
                       after->compact, after->width,     after->tree_width ? after->tree_width : 24};
     old[MERMAID_MODE] = before->mermaid_mode;
     next[MERMAID_MODE] = after->mermaid_mode;
+    old[MERMAID_LAYOUT] = before->mermaid_layout;
+    next[MERMAID_LAYOUT] = after->mermaid_layout;
     if (!memcmp(old, next, sizeof old)) return 1;
     Preferences prefs = {0};
     if (!preferences_read(&prefs)) return 0;

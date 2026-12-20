@@ -460,8 +460,6 @@ int page_layout(Page *p, const Edit *doc, ViewMode mode, size_t cursor, int cols
             return 0;
     }
     p->height = rows - 1;
-    if (charts_sync(&p->charts, &p->view, doc->text.data, cursor, (size_t)p->height, rebuild))
-        p->charts.dirty = 1;
     p->gutter = 0;
     if (numbers) {
         p->gutter = 2;
@@ -469,6 +467,14 @@ int page_layout(Page *p, const Edit *doc, ViewMode mode, size_t cursor, int cols
         if (p->gutter + 4 > cols) p->gutter = 0;
     }
     int available = p->available = cols - p->gutter;
+    int budget = p->charts.mermaid_layout == LAYOUT_AUTO && p->charts.mermaid_mode != MERMAID_IMAGE
+                     ? available
+                     : 0;
+    int changed = !p->reusable && budget != p->charts.layout_width;
+    p->charts.layout_width = budget;
+    if (charts_sync(&p->charts, &p->view, doc->text.data, cursor, (size_t)p->height,
+                    rebuild || changed))
+        p->charts.dirty = 1;
     p->width = available > 8 ? available - 4 : available;
     if (limit > 0 && p->width > limit) p->width = limit;
     p->margin = (available - p->width) / 2;
@@ -1800,6 +1806,24 @@ Buffer *page_tab_hit(const Page *p, const Tabs *tabs, int x, int *close)
     return tabs->items[p->tab_first + slot];
 }
 
+static void note_color(Page *p, NoteState state, int selected)
+{
+    if (state != NOTE_ADDED && state != NOTE_MODIFIED) return;
+    if (p->theme.index) {
+        if (selected) {
+            literal(p, p->theme.panel);
+            literal(p, "\033[7m");
+        }
+        if (state == NOTE_ADDED)
+            literal(p, p->theme.dark ? "\033[38;2;117;222;149m" : "\033[38;2;20;123;57m");
+        else
+            literal(p, p->theme.dark ? "\033[38;2;255;208;94m" : "\033[38;2;148;94;0m");
+    } else {
+        if (selected) literal(p, "\033[0;7m");
+        literal(p, state == NOTE_ADDED ? "\033[32m" : "\033[33m");
+    }
+}
+
 int page_tree(Page *p, Sidebar *s, int width, int right, int focused, int cols)
 {
     if (!width) return 1;
@@ -1830,6 +1854,7 @@ int page_tree(Page *p, Sidebar *s, int width, int right, int focused, int cols)
             x = label(p, title, 0, width);
         } else if (row < t->visible) {
             TreeNode *n = &t->nodes[t->rows[row]];
+            note_color(p, n->state, selected);
             size_t depth = n->depth;
             while (depth-- && x + 7 < width) {
                 literal(p, "  ");
@@ -1991,10 +2016,7 @@ int page_picker(Page *p, Picker *list, const char *query, const char *notice, in
                      c.folder ? "+"
                      : c.tab  ? (xie_undo_clean(&c.tab->doc.history) ? "=" : "*")
                               : " ");
-        if (c.state == NOTE_ADDED)
-            literal(p, p->theme.index ? p->theme.role[SYNTAX_STRING] : "\033[32m");
-        if (c.state == NOTE_MODIFIED)
-            literal(p, p->theme.index ? p->theme.role[SYNTAX_CONSTANT] : "\033[33m");
+        note_color(p, c.state, i == list->selected);
         int x = label(p, prefix, 0, cols);
         if (list->kind == PROJECT)
             project_label(p, &list->items[list->rows[i]], i == list->selected, x, cols);

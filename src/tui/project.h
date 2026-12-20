@@ -4,7 +4,7 @@
 typedef struct {
     char *file;
     int theme, math_mode, compact;
-    int source_first, mermaid_height, math_height, mermaid_mode;
+    int source_first, mermaid_height, math_height, mermaid_mode, mermaid_layout;
     int width, numbers, transient, tree, right, tree_width, full_line;
 } Project;
 

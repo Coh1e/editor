@@ -5480,7 +5480,6 @@ normal_event:
         if (!d->prompt && over_tree(d, (int)ev->wheel.mouse_x)) {
             int steps = wheel_steps(d, WHEEL_TREE, ev->wheel.y);
             if (!steps) return false;
-            focus_tree(d, true);
             tree_move(&d->tree, -steps);
             break;
         }
@@ -6279,7 +6278,10 @@ static bool smoke_tree(Desktop *d)
     wheel.wheel.y = -0.5f;
     event(d, &wheel);
     if (t->selected != 1 || a->first) return false;
-    if (!event(d, &wheel) || t->selected != 2 || a->first) return false;
+    if (!t->focused) return false;
+    focus_tree(d, false);
+    if (!event(d, &wheel) || t->selected != 2 || a->first || t->focused) return false;
+    focus_tree(d, true);
     key(d, (SDL_KeyboardEvent){.key = SDLK_T});
     if (!paint(d) || d->ntabs != 2 || t->focused || !d->tab->path ||
         !note_same(d->tab->path, "two/周计划.md"))

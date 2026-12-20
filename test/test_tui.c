@@ -243,7 +243,7 @@ static int png_test(void)
         errors += chart_pixels(&p, &doc, chart_raster[i], 0);
     p.charts.mermaid_mode = MERMAID_IMAGE;
     p.charts.mermaid_height = 8;
-    errors += chart_pixels(&p, &doc, "flowchart TD\nA[中文] --> B[完成]", 1);
+    errors += chart_pixels(&p, &doc, "flowchart LR\nA[中文] --> B --> C --> D[完成]", 1);
     p.charts.mermaid_height = 0;
     p.charts.graphics = 0;
     CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1));
@@ -257,6 +257,29 @@ static int png_test(void)
     charts_finish(&p.charts);
     CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 0));
     CHECK(p.count && p.rows[0].chart && p.rows[0].chart->rows && !p.rows[0].chart->pixels);
+    Chart *normal = p.rows[0].chart;
+    CHECK(normal->text && normal->layout_width == 80);
+    p.charts.mermaid_layout = LAYOUT_COMPACT;
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1) && p.charts.thread);
+    charts_finish(&p.charts);
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 0));
+    CHECK(p.count && p.rows[0].chart);
+    Chart *small = p.rows[0].chart;
+    CHECK(small->text && strcmp(normal->text, small->text));
+    p.charts.mermaid_layout = LAYOUT_CANONICAL;
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 30, 30, 0, 0, 1) && p.charts.thread);
+    charts_finish(&p.charts);
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 30, 30, 0, 0, 0));
+    CHECK(p.count && p.rows[0].chart && p.rows[0].chart->text &&
+          !strcmp(p.rows[0].chart->text, normal->text));
+    p.charts.mermaid_layout = LAYOUT_AUTO;
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1));
+    CHECK(p.count && p.rows[0].chart == normal && !p.charts.thread);
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 30, 30, 0, 0, 0) && p.charts.thread);
+    charts_finish(&p.charts);
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 30, 30, 0, 0, 0));
+    CHECK(p.count && p.rows[0].chart && p.rows[0].chart->text &&
+          !strcmp(p.rows[0].chart->text, small->text));
     p.charts.mermaid_mode = MERMAID_AUTO;
     errors += chart_pixels(&p, &doc, "sequenceDiagram\nA->>B: hello", 1);
     page_free(&p);
@@ -692,35 +715,36 @@ static int chart_cache_test(void)
 
 static int chart_test(int bench)
 {
+    /* Match code_frames so timing samples do not request a different layout. */
     Page p = {0};
     Edit doc = {0};
     const char *input = "~~~Mermaid title=demo\nflowchart TD\nA[Hello] --> B[World]\n~~~\nafter";
     CHECK(!edit_init(&doc, input, strlen(input)));
-    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1));
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 64, 30, 0, 0, 1));
 #ifdef XIE_TUI_MERMAN
     CHECK(p.charts.thread && !p.rows[0].chart);
-    CHECK(page_render(&p, &doc, " [1/1] Preview", 80) &&
+    CHECK(page_render(&p, &doc, " [1/1] Preview", 64) &&
           !xie_buf_insert(&p.output, p.output.len, "", 1));
     CHECK(strstr(p.output.data, "Rendering Mermaid"));
-    CHECK(page_render(&p, &doc, " Find: ", 80) && !xie_buf_insert(&p.output, p.output.len, "", 1));
+    CHECK(page_render(&p, &doc, " Find: ", 64) && !xie_buf_insert(&p.output, p.output.len, "", 1));
     CHECK(strstr(p.output.data, " Find: ") && !strstr(p.output.data, "Rendering Mermaid"));
     if (bench) CHECK(!code_frames(&p, &doc, 0));
     charts_finish(&p.charts);
-    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 0));
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 64, 30, 0, 0, 0));
     Chart *c = p.rows[0].chart;
     CHECK(c && c->rows >= 3 && !p.chart_error);
     p.graphics_hint = " tmux: text ";
-    CHECK(page_render(&p, &doc, " [1/1] Preview", 80) &&
+    CHECK(page_render(&p, &doc, " [1/1] Preview", 64) &&
           !xie_buf_insert(&p.output, p.output.len, "", 1));
     CHECK(strstr(p.output.data, "tmux: text") && !strstr(p.output.data, "Rendering Mermaid"));
     p.graphics_hint = NULL;
     if (bench) CHECK(!code_frames(&p, &doc, 1));
-    CHECK(page_render(&p, &doc, "test", 80) && !xie_buf_insert(&p.output, p.output.len, "", 1));
+    CHECK(page_render(&p, &doc, "test", 64) && !xie_buf_insert(&p.output, p.output.len, "", 1));
     CHECK(strstr(p.output.data, "Hello") && strstr(p.output.data, "World"));
     CHECK(strstr(p.output.data, "after") && !strstr(p.output.data, "flowchart"));
     for (size_t i = 0; i < c->rows; i++) {
         size_t at = page_hit(&p, i, 0);
-        CHECK(at < strlen(input) && page_layout(&p, &doc, VIEW_PREVIEW, at, 80, 30, 0, 0, 0));
+        CHECK(at < strlen(input) && page_layout(&p, &doc, VIEW_PREVIEW, at, 64, 30, 0, 0, 0));
         CHECK(p.cursor == i);
     }
     TableViewer viewer = {0};
@@ -728,49 +752,49 @@ static int chart_test(int bench)
     CHECK(page_table_draw(&p, &viewer, 4, 3) && viewer.max_pan && viewer.last);
     page_table_scroll(&viewer, 1, 1);
     CHECK(viewer.pan == 1 && viewer.top == 1 && page_table_draw(&p, &viewer, 4, 3));
-    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1));
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 64, 30, 0, 0, 1));
     CHECK(p.rows[0].chart == c && !p.charts.thread);
 #else
     (void)bench;
     CHECK(!p.charts.thread && p.chart_error && !p.rows[0].chart);
 #endif
-    CHECK(page_layout(&p, &doc, VIEW_SOURCE, 0, 80, 30, 0, 0, 1));
+    CHECK(page_layout(&p, &doc, VIEW_SOURCE, 0, 64, 30, 0, 0, 1));
     CHECK(!p.rows[0].chart && !p.chart_error);
-    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1));
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 64, 30, 0, 0, 1));
 #ifdef XIE_TUI_MERMAN
     CHECK(!p.charts.thread && p.rows[0].chart == c && c->needed);
     Edit other;
     const char *second = "~~~mermaid\nflowchart TD\nX --> Y\n~~~";
     CHECK(!edit_init(&other, second, strlen(second)));
-    CHECK(page_layout(&p, &other, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1));
+    CHECK(page_layout(&p, &other, VIEW_PREVIEW, 0, 64, 30, 0, 0, 1));
     CHECK(p.charts.thread && !p.rows[0].chart && !c->needed);
-    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1));
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 64, 30, 0, 0, 1));
     CHECK(p.rows[0].chart == c && p.charts.thread && !p.charts.active->needed);
     charts_finish(&p.charts);
     CHECK(!p.charts.thread && !p.charts.dirty && p.rows[0].chart == c);
-    CHECK(page_layout(&p, &other, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1));
+    CHECK(page_layout(&p, &other, VIEW_PREVIEW, 0, 64, 30, 0, 0, 1));
     CHECK(!p.charts.thread && p.rows[0].chart && p.rows[0].chart != c);
     /* A distinct request must still finish as stale after the next edit. */
     edit_move(&other, 0, 0);
     edit_move(&other, other.text.len, 1);
     CHECK(!edit_replace(&other, "~~~mermaid\nflowchart TD\nZ --> W\n~~~", 1));
-    CHECK(page_layout(&p, &other, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1) && p.charts.thread);
-    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1) && p.rows[0].chart == c);
+    CHECK(page_layout(&p, &other, VIEW_PREVIEW, 0, 64, 30, 0, 0, 1) && p.charts.thread);
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 64, 30, 0, 0, 1) && p.rows[0].chart == c);
     edit_free(&other);
 #endif
     edit_move(&doc, 0, 0);
     edit_move(&doc, doc.text.len, 1);
     CHECK(!edit_replace(&doc, "~~~mermaid\ninvalid chart\n~~~", 10));
-    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 1));
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 64, 30, 0, 0, 1));
 #ifdef XIE_TUI_MERMAN
     CHECK(p.charts.thread);
     charts_finish(&p.charts);
     CHECK(!p.charts.dirty && p.charts.thread);
     charts_finish(&p.charts);
 #endif
-    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 80, 30, 0, 0, 0));
+    CHECK(page_layout(&p, &doc, VIEW_PREVIEW, 0, 64, 30, 0, 0, 0));
     CHECK(p.chart_error && !p.rows[0].chart);
-    CHECK(page_render(&p, &doc, " [1/1]", 80) && !xie_buf_insert(&p.output, p.output.len, "", 1));
+    CHECK(page_render(&p, &doc, " [1/1]", 64) && !xie_buf_insert(&p.output, p.output.len, "", 1));
     CHECK(strstr(p.output.data, "Mermaid source") && strstr(p.output.data, "invalid chart"));
     page_free(&p);
     edit_free(&doc);
@@ -1706,6 +1730,7 @@ static int sidebar_test(int bench)
     CHECK(!edit_init(&doc, text, strlen(text)));
     size_t lines = 0;
     for (int side = 0; side < 3; side++) {
+        node.state = side == 2 ? NOTE_ADDED : NOTE_MODIFIED;
         int width = side ? 24 : 0;
         p.offset = side == 1 ? width : 0;
         int repeats = bench ? 10000 : 1;
@@ -1724,7 +1749,9 @@ static int sidebar_test(int bench)
             CHECK(!strstr(p.output.data, "Files"));
             continue;
         }
-        CHECK(strstr(p.output.data, "M* 甲?]52;bad?") && !strstr(p.output.data, "\033]52"));
+        CHECK(strstr(p.output.data, side == 2 ? "\033[0;7m\033[32m+* 甲?]52;bad?"
+                                              : "\033[0;7m\033[33mM* 甲?]52;bad?"));
+        CHECK(!strstr(p.output.data, "\033]52"));
         CHECK(page_click(&p, 0, p.offset + 4) == strlen("中"));
         if (side == 1) {
             CHECK(strstr(p.output.data, "\033[1;25H\033[0m\033[2K"));

@@ -6,6 +6,7 @@
 #include "app/formula.h"
 #endif
 #include "app/pixels.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -147,9 +148,25 @@ static void render(void *context)
     op.struct_size = sizeof op;
     op.operation = MERMAN_NATIVE_OPERATION_ASCII;
     op.source = slice(chart->source, chart->length);
-    op.uri = op.options_json = slice(NULL, 0);
+    char options[96] = {0};
+    if (chart->mermaid_layout == LAYOUT_COMPACT)
+        strcpy(options, "{\"ascii\":{\"layoutProfile\":\"compact\"}}");
+    else if (chart->layout_width > 0)
+        snprintf(options, sizeof options,
+                 "{\"ascii\":{\"layoutProfile\":\"auto\",\"maxWidth\":%d,\"overflow\":\"allow\"}}",
+                 chart->layout_width);
+    op.uri = slice(NULL, 0);
+    op.options_json = slice(options, strlen(options));
     result = (MermanNativeResult)MERMAN_NATIVE_RESULT_INIT;
     MermanNativeStatus status = api.execute_collect(engine, &op, &result);
+    /* Automatic width selection is only supported by some diagram families. */
+    if (status == MERMAN_NATIVE_STATUS_INVALID_ARGUMENT && options[0]) {
+        api.result_free(&result);
+        result = (MermanNativeResult)MERMAN_NATIVE_RESULT_INIT;
+        op.options_json = slice(NULL, 0);
+        status = api.execute_collect(engine, &op, &result);
+        chart->fixed_width = 1;
+    }
     if (!status && result.data.len <= 1024 * 1024) {
         const uint8_t *data = result.data.data;
         size_t n = result.data.len;
@@ -336,6 +353,15 @@ void charts_finish(Charts *c)
     schedule(c);
 }
 
+static int matches_layout(const Chart *item, const Charts *c)
+{
+    if (item->mermaid_mode != c->mermaid_mode) return 0;
+    /* Worker output is only readable after charts_finish joins the thread. */
+    if (item->done && item->pixels) return 1;
+    return item->mermaid_layout == c->mermaid_layout &&
+           (item->layout_width == c->layout_width || (item->done && item->fixed_width));
+}
+
 static Chart *cached(Charts *c, const char *body, size_t n, int image, int formula, int add)
 {
     Chart **slot = NULL, **oldest = NULL;
@@ -347,7 +373,7 @@ static Chart *cached(Charts *c, const char *body, size_t n, int image, int formu
             (!oldest || item->last_used < (*oldest)->last_used))
             oldest = &c->cache[i];
         if (item && item->image == image && item->formula == formula &&
-            (image || formula || item->mermaid_mode == c->mermaid_mode) &&
+            (image || formula || matches_layout(item, c)) &&
             (image ? item->generation == c->generation : item->prefer_png == c->graphics) &&
             item->length == n && !memcmp(body, item->source, n))
             return item;
@@ -376,6 +402,8 @@ static Chart *cached(Charts *c, const char *body, size_t n, int image, int formu
     item->formula = formula;
     item->prefer_png = c->graphics;
     item->mermaid_mode = c->mermaid_mode;
+    item->mermaid_layout = c->mermaid_layout;
+    item->layout_width = c->layout_width;
     if (!image) item->preview_height = formula ? c->math_height : c->mermaid_height;
     item->generation = c->generation;
     discard(*slot);

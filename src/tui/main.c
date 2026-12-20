@@ -65,9 +65,9 @@ static void settings_status(Editor *d, char *status, size_t size)
                  term_theme_name(d->page.theme.index));
         return;
     }
-    const char *labels[] = {"Line numbers",  "Text width", "File tree", "Tree side",
-                            "Tree width",    "Tables",     "Math",      "Search preview",
-                            "Remote images", "Mermaid"};
+    const char *labels[] = {"Line numbers",  "Text width", "File tree",     "Tree side",
+                            "Tree width",    "Tables",     "Math",          "Search preview",
+                            "Remote images", "Mermaid",    "Diagram layout"};
     char value[32];
     switch (s->row) {
     case 0:
@@ -96,6 +96,9 @@ static void settings_status(Editor *d, char *status, size_t size)
         break;
     case 8:
         strcpy(value, s->auto_images ? "auto" : "on demand");
+        break;
+    case 10:
+        strcpy(value, term_layout_name(p->mermaid_layout));
         break;
     case 9:
         strcpy(value, term_mermaid_name(p->mermaid_mode));
@@ -133,7 +136,9 @@ static void settings_key(Editor *d, Key k)
             d->page.charts.math_mode = s->math_mode;
             d->rebuild = 1;
         }
-        if (p->mermaid_mode != d->page.charts.mermaid_mode) {
+        if (p->mermaid_mode != d->page.charts.mermaid_mode ||
+            p->mermaid_layout != d->page.charts.mermaid_layout) {
+            d->page.charts.mermaid_layout = p->mermaid_layout;
             d->page.charts.mermaid_mode = p->mermaid_mode;
             d->rebuild = 1;
         }
@@ -154,7 +159,7 @@ static void settings_key(Editor *d, Key k)
         if (!s->display)
             term_theme_set(theme, theme->index + dy + dx);
         else if (dy)
-            s->row = (s->row + dy + 10) % 10;
+            s->row = (s->row + dy + 11) % 11;
         else if (dx)
             switch (s->row) {
             case 0:
@@ -182,6 +187,9 @@ static void settings_key(Editor *d, Key k)
                 break;
             case 8:
                 s->auto_images = !s->auto_images;
+                break;
+            case 10:
+                p->mermaid_layout = (p->mermaid_layout + dx + LAYOUT_COUNT) % LAYOUT_COUNT;
                 break;
             case 9:
                 p->mermaid_mode = (p->mermaid_mode + dx + MERMAID_MODES) % MERMAID_MODES;
@@ -1072,10 +1080,12 @@ static void mouse_key(Editor *d, Key k)
     scan_dismiss(&d->scans, &d->picker);
     if (k.x < p->offset || k.x >= p->offset + p->available + p->gutter) {
         Tree *t = &d->sidebar.tree;
-        d->tree_focus = 1;
-        if (k.wheel)
+        if (k.wheel) {
             tree_move(t, k.wheel * 3);
-        else if (k.y && t->first + (size_t)k.y - 1 < t->visible) {
+            return;
+        }
+        d->tree_focus = 1;
+        if (k.y && t->first + (size_t)k.y - 1 < t->visible) {
             t->selected = t->first + (size_t)k.y - 1;
             TreeNode *item = tree_selection(t);
             tree_key(d, item && !item->folder ? (Key){.code = KEY_TEXT, .text = "t"}
@@ -1083,7 +1093,7 @@ static void mouse_key(Editor *d, Key k)
         }
         return;
     }
-    d->tree_focus = 0;
+    if (!k.wheel) d->tree_focus = 0;
     Edit *e = &d->tabs.active->doc;
     d->reading = (Reading){0};
     if (d->modal && d->vim.mode != VIM_INSERT) vim_reset(&d->vim);
@@ -1869,6 +1879,7 @@ int main(int argc, char **argv)
         for (size_t i = 0; i < d.tabs.count; i++) d.tabs.items[i]->mode = mode;
     term_theme_set(&d.page.theme, d.project.theme);
     d.page.charts.mermaid_mode = d.project.mermaid_mode;
+    d.page.charts.mermaid_layout = d.project.mermaid_layout;
     d.page.charts.mermaid_height = d.project.mermaid_height;
     d.page.charts.math_height = d.project.math_height;
     if (d.page.charts.math_mode < 0) d.page.charts.math_mode = d.project.math_mode;

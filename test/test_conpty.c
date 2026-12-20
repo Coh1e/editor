@@ -280,13 +280,20 @@ int main(int argc, char **argv)
     SIZE_T bytes = 0;
     int initialized = 0;
     char dir[64], sub[80], source[96], name[96], command[4096];
-    snprintf(dir, sizeof dir, "tui-console-%lu", GetCurrentProcessId());
+    if ((argc != 2 && !piped && !bench && !updates) || mb < 0 || mb > 10) return 1;
+    /* Windows can recycle the PID of an interrupted run. Never reuse its notes. */
+    for (unsigned attempt = 0;; attempt++) {
+        snprintf(dir, sizeof dir, "tui-console-%lu-%u", GetCurrentProcessId(), attempt);
+        if (CreateDirectoryA(dir, NULL)) break;
+        DWORD error = GetLastError();
+        if (error != ERROR_ALREADY_EXISTS || attempt >= 99) {
+            fprintf(stderr, "cannot create %s: %lu\n", dir, error);
+            return 1;
+        }
+    }
     snprintf(sub, sizeof sub, "%s/sub", dir);
     snprintf(source, sizeof source, "%s/live.md", sub);
     snprintf(name, sizeof name, "%s/home.md", dir);
-    if ((argc != 2 && !piped && !bench && !updates) || mb < 0 || mb > 10 ||
-        !CreateDirectoryA(dir, NULL))
-        return 1;
     int created = 0;
     char prefs[96], cache[96], second[96], extra[112];
     snprintf(second, sizeof second, "%s/second.md", wiki ? sub : dir);
@@ -517,11 +524,14 @@ int main(int argc, char **argv)
     CHECK(send_keys("c") && until("Theme < Terminal >"));
     CHECK(send_keys("jjj") && until("Dracula"));
     CHECK(send_keys("\t") && until("Line numbers"));
+    CHECK(send_keys("k") && until("Diagram layout < auto >"));
+    CHECK(send_keys("h") && until("Diagram layout < compact >"));
     CHECK(send_keys("k") && until("Mermaid < auto >"));
     CHECK(send_keys("l") && until("Mermaid < text >"));
     CHECK(send_keys("k") && until("Remote images < on demand >"));
     CHECK(send_keys("l") && until("Remote images < auto >"));
     CHECK(send_keys("j") && until("Mermaid < text >"));
+    CHECK(send_keys("j") && until("Diagram layout < compact >"));
     CHECK(send_keys("j") && until("Line numbers"));
     CHECK(send_keys("\003") && until("Preview"));
     CHECK(send_keys("V") && until("LINES L2"));

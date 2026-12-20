@@ -6,10 +6,13 @@ enum { GRAPHICS_TEXT, GRAPHICS_KITTY, GRAPHICS_ITERM, GRAPHICS_SIXEL };
 enum { MATH_AUTO, MATH_UNICODE, MATH_IMAGE, MATH_MODES };
 enum { MERMAID_AUTO, MERMAID_TEXT, MERMAID_IMAGE, MERMAID_MODES };
 
+enum { LAYOUT_AUTO, LAYOUT_CANONICAL, LAYOUT_COMPACT, LAYOUT_COUNT };
+
 typedef struct Chart {
+    int mermaid_layout, layout_width;
     char *source, *text;
     size_t length, *offset, rows;
-    int needed, done, manual;
+    int needed, done, manual, fixed_width;
     uint64_t last_used;
     int image, formula, width, height, uploaded, prefer_png, preview_height, mermaid_mode;
     unsigned generation;
@@ -26,6 +29,7 @@ typedef struct {
     Worker *thread;
     int dirty, graphics, overlay, auto_images, math_mode;
     int cell_width, cell_height, mermaid_height, math_height, mermaid_mode;
+    int mermaid_layout, layout_width;
     char requested[4097];
     uint32_t sent;
     unsigned generation;

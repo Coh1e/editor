@@ -831,6 +831,7 @@ F3 或普通预览的 n 可以继续查找。
 目标已打开时直接切换。当前标签有草稿、外部冲突、管道输入或仍可放弃的编辑时，
 也会保留原标签。普通预览按 Tab 聚焦文件树，再按 Tab 返回。
 Home/End 到首尾，PageUp/PageDown 翻页，y 复制完整路径，Shift+Y 复制名称。
+在正文或树上滚动不会切走键盘焦点。树中新增笔记及其父目录标绿，修改标黄，两种状态同时存在时优先显示修改。
 按 r 切换左右位置，+/- 每次调整两列。文件树最多占窗口的一半，窗口不足 24 列或 3 行时临时隐藏。
 Esc、Tab 或 F1 返回正文。正文单击定位，Shift+单击扩展选区。滚轮每格滚动三行，
 光标跟随移动。软换行按屏幕行计算。到达首尾后，光标仍可在剩余行中移动。
@@ -868,6 +869,7 @@ tree_position = "right"
 search_preview = "full_line"
 use_hybrid_by_default = true
 mermaid_mode = "auto"
+mermaid_layout = "auto"
 mermaid_max_height = 24
 math_max_height = 24
 math_mode = "image"
@@ -879,7 +881,11 @@ table_mode = "compact"
 正文宽度 `text_width` 取 0 到 10000，0 表示自动适配。树宽 `tree_width` 取 12 到 120。
 两项都用不带引号的十进制整数，单位为终端列。网络图片自动加载仅对本次运行生效。
 预览中默认按 i 进入混合编辑，按 I 进入源码编辑。将 use_hybrid_by_default 设为 false 可交换两键。
-终端中按 Shift+F8 → Tab → 上方向键进入 Mermaid，左右键选择模式，Enter 保存，Esc 取消。
+终端中按 Shift+F8 → Tab → 上方向键进入 Diagram layout，再按一次上方向键进入 Mermaid。
+左右键选择，Enter 保存，Esc 取消。
+`mermaid_layout` 控制字符图排版。默认 `"auto"` 让 Merman 按可用列数选择布局。
+可固定为 `"canonical"`（标准）或 `"compact"`（紧凑）。不支持自动布局的图种沿用默认排版。
+要在支持图片的终端上查看布局差别，先把 Mermaid 设为 `"text"`，再试一张横向流程图。
 终端中的 `mermaid_mode` 默认是 `"auto"`，按终端图形能力选择渲染路径。
 设为 `"text"` 时只尝试字符图，设为 `"image"` 时只在启用图形协议时尝试图片。
 指定的方式不可用时显示源码。普通图片、公式和命令行导出不受此设置影响。

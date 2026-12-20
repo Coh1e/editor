@@ -4,6 +4,9 @@
 
 ## v0.3.0 后续
 
+- [x] 复核功能并集并补齐滚轮焦点、文件树状态色和 Mermaid 字符图布局，详见下表及第 1 项。WSL Linux 26/26，WASM Node 22/22，Windows 完整门禁含 30 秒 fuzz 通过，三种协议各 34 图通过。
+- Windows 链接 WASM 时 ConPTY 一次未等到 bottom，单跑连续 3 次通过。另有一次启动 0.05 秒无诊断退出，发现有按 PID 命名的遗留目录，未能追溯当次 PID。测试改为原子创建独立目录，重名时换后缀并保留旧数据，其他错误打印路径与错误码。
+
 - [x] 修复浏览器 IndexedDB 检查偶发提前结束。旧探针在 Chrome 虚拟时间截止时读标题，曾读到 restoring。缩短虚拟预算可复现，原预算本机 5 轮未复现。现在使用 SDK emrun 接收事务完成回调，跨进程核对提交、恢复和写入冲突。反转正文比较后明确拒绝 restore mismatch。并行链接时一次浏览器启动超时，分开后完整 Chrome 连续 5 轮通过。
 - [x] 浏览器增加“下载”和 Ctrl+Shift+M，独立于 Ctrl+S 和库内另存。Node 测试覆盖未保存草稿、预览、选区和重复按键。Chrome for Testing 159 连续 5 轮实际下载计划.md 并比对 UTF-8 BOM、中文、Emoji 和 CRLF。Chrome Headless Shell 没有在指定目录落盘，下载检查使用完整版 Chrome。 使用校验过的 xie-render-v1 正式包后 WASM CTest 22/22。增加阶段诊断后又通过两轮跨进程存储和下载，以及 IME DOM 检查。
 - [ ] 实机由用户执行，见下方 B1 至 B4。旧版 v0.3.0 和 755087f 的测试包不含下载功能。
@@ -77,12 +80,13 @@ Windows 发行包在仅有系统 PATH 的环境通过命令行中文章节提取
 
 | 范围 | 对照结果与证据 | 尚需核对 |
 | --- | --- | --- |
-| §2、§3 配置与编辑 | 对照 src/config.rs，补齐 TUI 默认编辑模式、两种预览高度及公式 text 别名。test/session.cmake、test_tui_session.c、test_pty.c、test_tui.c 覆盖保存、反向切换及高度。 | 参考实现图表与公式默认 30/20 行，xie 保留 24/24。桌面与网页共用 SDL 编辑器，未套用终端配置。 |
+| §1 启动和无界面处理 | 对照参考 main.rs、section_extract、export、checklinks。两个原生入口共用 CLI，reader-export、tui-export 和 Node 覆盖标准输入、章节、HTML 与链接。桌面和网页应用共享编辑入口。 | 浏览器没有本机目录监听与任意外链检查。 |
+| §2、§3 配置与编辑 | 对照 src/config.rs，补齐 TUI 默认编辑模式、两种预览高度及公式 text 别名。test/session.cmake、test_tui_session.c、test_pty.c、test_tui.c 覆盖保存、反向切换及高度。 | 图表和公式预览高度默认值保留 24/24。实机核对配置与终端按键。 |
 | §2 快捷键 | 对照参考 README 的 Viewer、Hybrid 和 Tabs。TUI 普通预览支持 gg/G、d/u、V、yy、gt/gT、数字、反引号和 T。src/tui/main.c 处理按词、行删除和临时编辑命令。桌面 desktop-edit、desktop-vim、desktop-tabs 通过。 | 真实 macOS Option/Cmd 上报、浏览器拦截与键盘布局待验。 |
-| §3 树、鼠标与搜索 | TUI 支持 H、方括号、/、Ctrl+N/P、Tab、o/f 和冒号行号。test_pty.c 覆盖树导航和鼠标跟随表格链接。desktop-tree、desktop-search、desktop-outline 通过。 | 逐一核对标签列表点击、树滚动与焦点切换。网页未验证物理鼠标。 |
+| §3 树、鼠标与搜索 | TUI 支持 H、方括号、/、Ctrl+N/P、Tab、o/f 和冒号行号。test_pty.c 覆盖树导航和鼠标跟随表格链接。desktop-tree、desktop-search、desktop-outline 通过。 | 已核对标签列表点击和树滚动。实机核对鼠标事件上报。 |
 | §4 会话与磁盘 | tui-session、tui-repository、catalog-search、desktop-watch、desktop-session 通过。test_tui.c 检查保存失败仍为脏、删除重建冲突、确认前再次变化和后台重载过期。 | 真实多进程写入、浏览器配额不足和文件导入导出待验。 |
-| §5 表格与图形 | TUI 表格可横纵平移、放大和编辑单元格。新增 mermaid_mode 的 auto/text/image，沿用 xie 默认 auto。Linux 三种图形协议各 34 种图表通过。desktop-table、desktop-formula、desktop-image、desktop-diagram 通过。 | 参考实现默认 text，可选 mermaid_text_backend 的 auto/sugiyama/native。xie 只用 Merman，不支持切换这两种文本布局实现。 |
-| §6 共享边界 | C11 经 C ABI 调用渲染器，桌面和浏览器共用 SDL 代码。终端协议只适用于 TUI。 | 仍需核对并发索引下的取消与过期结果，以及真实设备上的资源变化。 |
+| §5 表格与图形 | TUI 表格可横纵平移、放大和编辑单元格。新增 mermaid_mode 的 auto/text/image，沿用 xie 默认 auto。Linux 三种图形协议各 34 种图表通过。desktop-table、desktop-formula、desktop-image、desktop-diagram 通过。 | Merman 使用 auto/canonical/compact。参考版 mermaid-text 的 Sugiyama/Native 不是同一组算法，未引入第二套 Rust 后端。 |
+| §6 共享边界 | C11 经 C ABI 调用渲染器，桌面和浏览器共用 SDL 代码。终端协议只适用于 TUI。 | test_tui.c 注入索引取消、交错扫描完成与退出、过期重载。实机资源变化待验。 |
 | 阅读器 CLI | 参考 tests 下 section_extract、export_html、check_links。test/export.cmake 增加跨平台标准输入 Unicode 章节与文本导出回归。 | 分开验收桌面界面和浏览器交互，Node 仅验证命令行。 |
 | 预编译依赖 | [1b22f16 六平台复测](https://github.com/Coh1e/xie/actions/runs/50560078338) 全通过。renderers.yml 设 reuse_release=true、publish=false，跳过 Rust 生产与发布。 | 新增 Mermaid 模式在此提交之后，验收证据分开记录。 |
 
@@ -111,7 +115,10 @@ WSL Linux 的 tui-fuzz-10m 通过，19,847,280 次编辑、103,392 次索引比�
 
 ## 待办与恢复顺序
 
-1. [ ] **继续逐项核对功能并集。** 以表中固定提交为准，继续核对参考项目的鼠标焦点、树操作、搜索结果打开规则、会话恢复和 Mermaid 文本布局差异。对照 SPEC §1 至 §6 逐项补充各端的验收证据，保留已有扩展。
+1. [x] **逐项核对功能并集。** 对照 9bb3c72 的 README、action.rs、app、config.rs、state.rs、mermaid.rs 和 SPEC §1 至 §6。实现与平台范围见上表。
+   - 文件树与正文的滚轮不再接管键盘焦点。PTY 交叉滚动后检查 F1，desktop-tree 检查分数滚动和焦点。树节点及祖先按仓库状态着色，保留 M/+。参考版单击文件复用当前标签，xie 按 §4 保留原标签，Enter/l/右方向键复用干净标签。
+   - 对照 app/search.rs 和 file_ops.rs。路径命中切换或新开，不重置已开文件的光标。正文命中定位并展开祖先。会话保存标签、活动项、滚动位置，另存选区和视图。已有测试覆盖重复打开、无效路径和跨进程恢复。
+   - 图表文本布局加入设置、配置持久化和缓存匹配。横向流程图验证宽窄窗口和强制布局的实际文本，状态图验证不接受自动布局时的回退。TUI 的布局选项不影响 SDL、WASM 或导出。
 2. [ ] **复核平台边界。** 按下方 W、M 组验证 Windows Terminal 与 iTerm2。自动测试没有观察真实键盘、系统输入法候选框和物理显示。
 3. [ ] **单独验收 GUI 与 WASM。** 按下方 D、B 组检查原生桌面与浏览器。网页笔记库另存与下载到本机是两个不同操作。
 4. [x] **Windows TUI 启动和首次编辑。** 本轮样本达到 SPEC §7.1 对应预算。10 MB 标签切换与相对链接提交 P95 为 0.544/0.467 ms，1 MB Wiki 跳转 4.700 ms。保留终端接收与物理显示的区别，后者仍需实机。
