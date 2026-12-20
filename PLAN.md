@@ -1,13 +1,15 @@
 # xie 功能并集与验收进度
 
-已从 master 的 fee7750 恢复开发。当前已交付可运行版本，尚未完成逐项验收。
+已发布 [xie v0.1.0](https://github.com/Coh1e/xie/releases/tag/v0.1.0)，应用下载阶段完成。功能并集与实机验收仍有未完成项。
 
 ## 当前阶段：从 GitHub Releases 下载可用应用
 
 - [x] 确认现有 xie-render-v1 仅包含渲染库，保留不变。应用使用独立版本 v0.1.0。
 - [x] 复用已发布依赖，打包原生桌面、终端、命令行阅读器及浏览器单文件，附带字体、许可和 README。Windows x64、Linux x64 本地解压后已验证命令行和桌面图形，Web 压缩包校验通过。
-- [ ] master 运行常规检查和六平台应用构建，确认每包都通过解压检查与 SHA-256 校验。
-- [ ] 发布应用并从公开下载地址复核六个包与使用说明。未通过的实机验收继续记录，不宣称正式稳定版。
+- [x] master 提交 [7e4507c](https://github.com/Coh1e/xie/commit/7e4507cc4aafe09c9c86f716f4117b094cde68dc) 的[常规检查](https://github.com/Coh1e/xie/actions/runs/50562419062)和[应用构建](https://github.com/Coh1e/xie/actions/runs/50562419861)均通过。应用构建参数为 `reuse_release=true`、`publish=false`、`app_version=0.1.0`，渲染库发布任务跳过。
+- [x] v0.1.0 标签指向 7e4507c，已设为 Latest。Windows x64、macOS Intel 和 Apple Silicon、Linux x64 和 ARM64、Web 共六份应用包与 [SHA256SUMS](https://github.com/Coh1e/xie/releases/download/v0.1.0/SHA256SUMS) 已逐个比对 GitHub 草稿摘要，发布后不带凭据重新下载，七份文件与本地逐字节摘要一致。各包均含 README 与许可。
+
+Windows 发行包在仅有系统 PATH 的环境通过命令行中文章节提取。SDL 无头截图确认中文流程图和公式可显示。打开 README 时底栏出现过 Preview unavailable，具体触发内容待查。Web 包的 xie.html 用 Chrome Headless Shell 直接打开，首次截取过早得到空白帧，延长等待后确认中文、任务框与表格。签名、公证、真实高 DPI、输入法及系统剪贴板不在已通过范围内。
 
 ## 目标与范围
 
@@ -58,6 +60,16 @@
 - [ ] 启动仍超标。并行长测时 Windows 重链后短文 CreateProcess 1554.04 ms，1 MB 常规和提前输入分别为 62.71 和 55.55 ms。详见 SPEC §7.1。
 
 ### 稳定性记录
+
+应用代码 d641ea8 之后只改发行脚本和文档。Windows 再次执行三项 600 秒测试，均按 CMake 目标的命令直接运行，退出码均为 0。
+
+| 路径 | 核对量 | 资源 |
+| --- | --- | --- |
+| Core | 41,582,081 次编辑、649,721 次索引重建 | 私有内存峰值 7.6 MB，句柄 63 → 63 |
+| TUI | 14,517,552 次编辑、75,616 次索引比较 | 598 次采样，私有内存峰值 2,818,048 字节，句柄 108 → 108 |
+| 无头 IME | 2,299,570 轮，含 1,151,075 次提交和 1,148,495 次取消 | 私有内存峰值 20.7 MB，句柄 145 → 151 |
+
+WSL Linux 的 tui-fuzz-10m 通过，19,847,280 次编辑、103,392 次索引比较，文件描述符保持 4。Windows 长测结束后单独测 1 MB 启动到首键提交，三轮分别为 64.15、50.92、59.71 ms，仍高于 50 ms。
 
 增加 mermaid_mode 后 Windows 完整 check.ps1 通过，CTest 44 项通过，1 项剪贴板隔离测试跳过。三种协议各 34 种图表通过。WSL Linux 9/9 项通过。
 
