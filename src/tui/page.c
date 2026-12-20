@@ -261,6 +261,10 @@ static int wrap(Page *p, const char *src)
     clear_tables(p);
     p->count = 0;
     p->chart_error = p->image_error = p->fence_math_error = 0;
+    /* Reserve one screen row per projected line on first layout. Wrapping
+       may need more, and folded or compact tables may need fewer. */
+    if (!p->capacity && p->view.count >= 1024)
+        xie_grow((void **)&p->rows, &p->capacity, p->view.count, sizeof(TuiRow));
     p->reusable = !p->charts.macros;
     size_t math_end = 0;
     int frame = 0;

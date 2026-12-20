@@ -65,9 +65,9 @@ static void settings_status(Editor *d, char *status, size_t size)
                  term_theme_name(d->page.theme.index));
         return;
     }
-    const char *labels[] = {"Line numbers", "Text width",     "File tree",
-                            "Tree side",    "Tree width",     "Tables",
-                            "Math",         "Search preview", "Remote images"};
+    const char *labels[] = {"Line numbers",  "Text width", "File tree", "Tree side",
+                            "Tree width",    "Tables",     "Math",      "Search preview",
+                            "Remote images", "Mermaid"};
     char value[32];
     switch (s->row) {
     case 0:
@@ -96,6 +96,9 @@ static void settings_status(Editor *d, char *status, size_t size)
         break;
     case 8:
         strcpy(value, s->auto_images ? "auto" : "on demand");
+        break;
+    case 9:
+        strcpy(value, term_mermaid_name(p->mermaid_mode));
         break;
     default:
         snprintf(value, sizeof value, "%d", p->tree_width ? p->tree_width : 24);
@@ -130,6 +133,10 @@ static void settings_key(Editor *d, Key k)
             d->page.charts.math_mode = s->math_mode;
             d->rebuild = 1;
         }
+        if (p->mermaid_mode != d->page.charts.mermaid_mode) {
+            d->page.charts.mermaid_mode = p->mermaid_mode;
+            d->rebuild = 1;
+        }
         p->compact = s->compact;
         p->math_mode = s->math_mode;
         p->theme = theme->index;
@@ -147,7 +154,7 @@ static void settings_key(Editor *d, Key k)
         if (!s->display)
             term_theme_set(theme, theme->index + dy + dx);
         else if (dy)
-            s->row = (s->row + dy + 9) % 9;
+            s->row = (s->row + dy + 10) % 10;
         else if (dx)
             switch (s->row) {
             case 0:
@@ -175,6 +182,9 @@ static void settings_key(Editor *d, Key k)
                 break;
             case 8:
                 s->auto_images = !s->auto_images;
+                break;
+            case 9:
+                p->mermaid_mode = (p->mermaid_mode + dx + MERMAID_MODES) % MERMAID_MODES;
                 break;
             case 4: {
                 int w = (p->tree_width ? p->tree_width : 24) + dx * 2;
@@ -1341,7 +1351,8 @@ static void handle(Editor *d, Key k)
                 p->selected = p->selected + 3 < p->visible ? p->selected + 3 : p->visible - 1;
         } else if (k.y >= 0 && k.y < d->page.height && p->first + (size_t)k.y < p->visible) {
             p->selected = p->first + (size_t)k.y;
-            if (p->kind == OPEN_TABS) pick_key(d, (Key){.code = 13});
+            if (p->kind == OPEN_TABS || p->kind == PROJECT || p->kind == PATHS)
+                pick_key(d, (Key){.code = 13});
         }
         return;
     }

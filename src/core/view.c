@@ -7,6 +7,7 @@
 #include "grow.h"
 #include "frontmatter.h"
 #include "html.h"
+#include "math_text.h"
 
 static int render_fence(const View *v, const char *src, size_t first, size_t *last,
                         const char **body, size_t *length, int mermaid)
@@ -40,7 +41,7 @@ static int render_fence(const View *v, const char *src, size_t first, size_t *la
     while (a < b && (html_space(src[a]) || src[a] == '\n')) a++;
     while (a < b && (html_space(src[b - 1]) || src[b - 1] == '\n')) b--;
     /* Already delimited examples are literal code, not nested math. */
-    if (a == b || b - a > 65536 || src[a] == '$') return 0;
+    if (a == b || b - a > 65536 || src[a] == '$' || math_definitions_only(src + a, b - a)) return 0;
     *last = end;
     *body = src + a;
     *length = b - a;
@@ -663,6 +664,15 @@ int view_build(View *v, const Edit *e, ViewMode mode)
     size_t meta = metadata(b->data, b->len);
     if (b->len > meta && xie_blocks_build_view(&blocks, b->data + meta, b->len - meta)) goto fail;
     clear_lines(v);
+    /* The block scan already counted lines. Front matter and HTML can change
+       the projected count, so keep normal growth as a fallback. */
+    if (blocks.count && !v->capacity) {
+        size_t rows = blocks.items[blocks.count - 1].last_line + 1 + (b->data[b->len - 1] == '\n');
+        if (rows >= 1024 && rows <= SIZE_MAX / sizeof(ViewLine)) {
+            v->lines = malloc(rows * sizeof(ViewLine));
+            if (v->lines) v->capacity = rows;
+        }
+    }
     v->mode = mode;
     v->anchor = e->anchor;
     v->caret = e->caret;

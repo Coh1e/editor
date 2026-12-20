@@ -72,6 +72,16 @@ if(NOT status EQUAL 2 OR NOT after STREQUAL html)
   message(FATAL_ERROR "Existing output file was not protected")
 endif()
 set(input "${CMAKE_CURRENT_BINARY_DIR}/${program}-export.md")
+file(WRITE "${input}" [=[~~~tex
+\newcommand{\pair}[2]{(#1,#2)}
+~~~
+]=])
+execute_process(COMMAND ${emulator} "${reader}" --export-html "${input}"
+  ENCODING UTF-8 OUTPUT_VARIABLE example RESULT_VARIABLE status)
+string(FIND "${example}" [=[\newcommand{\pair}[2]{(#1,#2)}]=] literal)
+if(NOT status EQUAL 0 OR literal LESS 0 OR example MATCHES "data:image/")
+  message(FATAL_ERROR "Macro definition example should stay literal")
+endif()
 file(WRITE "${input}" [=[---
 title: 示例
 ---

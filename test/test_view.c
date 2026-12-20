@@ -1,5 +1,6 @@
 #include "core/view.h"
 #include "core/cell.h"
+#include "core/math_text.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -331,14 +332,21 @@ static int table_draft(void)
 
 static int math_fence_test(void)
 {
+    const char *example = "\\newcommand{\\pair}[2]{(#1,#2)}\r\n\n";
+    REQUIRE(math_definitions_only(example, strlen(example)));
+    const char *mixed = "\\newcommand{\\a}{1}\n\\a + 2";
+    REQUIRE(!math_definitions_only(mixed, strlen(mixed)));
+    REQUIRE(!math_definitions_only(example, strlen(example) - 4));
+    REQUIRE(!math_definitions_only(" \n", 2));
     const char *src = "```MATH caption\n  a +\n b \n```\n"
                       "~~~tex\n$$x$$\n~~~\n"
                       "~~~mathematics\nx\n~~~\n"
+                      "~~~tex\n  \\newcommand{\\pair}[2]{(#1,#2)}\n\n\\newcommand{\\p}{x}\n~~~\n"
                       "~~~latex\nx";
     Edit doc;
     View v = {0};
     REQUIRE(!edit_init(&doc, src, strlen(src)));
-    REQUIRE(!view_build(&v, &doc, VIEW_PREVIEW) && v.count == 12);
+    REQUIRE(!view_build(&v, &doc, VIEW_PREVIEW) && v.count == 17);
     const char *body = NULL;
     size_t n = 0, last = 0;
     REQUIRE(view_math_fence(&v, doc.text.data, 0, &last, &body, &n));

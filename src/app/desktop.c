@@ -1388,7 +1388,13 @@ static bool append_text_rows(Desktop *d, ViewLine *line, Diagram *pic)
 
 static bool layout(Desktop *d)
 {
-    SDL_GetRenderOutputSize(d->renderer, &d->width, &d->height);
+    if (!SDL_GetRenderOutputSize(d->renderer, &d->width, &d->height)) return false;
+#ifndef __EMSCRIPTEN__
+    float sx, sy;
+    if (!SDL_GetRenderScale(d->renderer, &sx, &sy)) return false;
+    d->width = SDL_max(1, (int)(d->width / sx));
+    d->height = SDL_max(1, (int)(d->height / sy));
+#endif
     d->step = TTF_GetFontLineSkip(d->font) + 10;
     d->tree.width = d->tree.shown ? SDL_min(d->width / 2, d->tree.preferred) : 0;
     int pad = d->text_width
@@ -3506,6 +3512,22 @@ static void draw_preedit(Desktop *d, SDL_Rect *caret, const char *text, PreeditR
     SDL_SetRenderClipRect(d->renderer, NULL);
 }
 
+/* SDL positions the IME in window units. Layout uses renderer units. */
+static void input_area(Desktop *d, SDL_Rect caret)
+{
+    if (!d->window) return;
+#ifndef __EMSCRIPTEN__
+    float x, y, right, bottom;
+    if (!SDL_RenderCoordinatesToWindow(d->renderer, caret.x, caret.y, &x, &y) ||
+        !SDL_RenderCoordinatesToWindow(d->renderer, caret.x + caret.w, caret.y + caret.h, &right,
+                                       &bottom))
+        return;
+    caret = (SDL_Rect){SDL_roundf(x), SDL_roundf(y), SDL_max(1, SDL_roundf(right - x)),
+                       SDL_max(1, SDL_roundf(bottom - y))};
+#endif
+    SDL_SetTextInputArea(d->window, &caret, 0);
+}
+
 static void draw_filter(Desktop *d, SDL_Rect box, const char *title, const char *hint)
 {
     const char *query = d->panel_query.len ? d->panel_query.data : "";
@@ -3524,7 +3546,7 @@ static void draw_filter(Desktop *d, SDL_Rect box, const char *title, const char 
     SDL_SetRenderClipRect(d->renderer, NULL);
     SDL_Rect caret = {SDL_max(input.x, x + w), box.y + 7, 2, 25};
     if (*ime) draw_preedit(d, &caret, ime, d->panel_range, input.x, input.x + input.w, theme.panel);
-    if (d->window) SDL_SetTextInputArea(d->window, &caret, 0);
+    input_area(d, caret);
 #ifdef XIE_BROWSER_IME
     browser_ime_position(caret.x, caret.y, caret.h);
 #endif
@@ -4121,7 +4143,7 @@ static bool paint(Desktop *d)
                      d->prompt ? d->width - 4 : d->margin + d->body_width,
                      d->prompt ? theme.panel : paper);
     if (d->window && !d->help && !d->picker) {
-        SDL_SetTextInputArea(d->window, &caret, 0);
+        input_area(d, caret);
 #ifdef XIE_BROWSER_IME
         browser_ime_position(caret.x, caret.y, caret.h);
 #endif
@@ -5602,8 +5624,22 @@ normal_event:
     return true;
 }
 
+#ifndef __EMSCRIPTEN__
+static bool display_scale(Desktop *d)
+{
+    float scale = SDL_GetWindowDisplayScale(d->window);
+    if (scale <= 0) scale = 1;
+    d->layout = d->follow = true;
+    return SDL_SetRenderScale(d->renderer, scale, scale);
+}
+#endif
+
 static bool event(Desktop *d, SDL_Event *ev)
 {
+#ifndef __EMSCRIPTEN__
+    if (ev->type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) return display_scale(d);
+    if (!SDL_ConvertEventToRenderCoordinates(d->renderer, ev)) return false;
+#endif
     bool redraw = dispatch_event(d, ev);
 #ifdef __EMSCRIPTEN__
     /* Cancel on the first divergence, including undo. A later redo can make
@@ -7881,11 +7917,12 @@ static bool smoke_formula(Desktop *d)
     if (!layout(d) || d->nformulas || strcmp(doc->text.data, table)) return false;
     doc->anchor = 0;
     doc->caret = doc->text.len;
-    const char *fenced = "~~~TeX\n\\sq{y}\n~~~\n\n\\newcommand{\\sq}[1]{#1^2}\n\n~~~math\nx";
-    if (edit_replace(doc, fenced, 7) || !layout(d) || !d->count || !d->rows[0].diagram ||
-        !d->rows[0].diagram->texture || d->rows[0].diagram->kind != MATH_BLOCK ||
-        strcmp(d->rows[0].diagram->source, "{y^2}") || d->rows[d->count - 1].diagram ||
-        d->rows[0].end != strlen("~~~TeX\n\\sq{y}\n~~~"))
+    const char *fenced = "~~~TeX\n\\sq{y}\n~~~\n\n\\newcommand{\\sq}[1]{#1^2}\n\n"
+                         "~~~tex\n\\newcommand{\\pair}[2]{(#1,#2)}\n~~~\n\n~~~math\nx";
+    if (edit_replace(doc, fenced, 7) || !layout(d) || d->diagram_error || !d->count ||
+        !d->rows[0].diagram || !d->rows[0].diagram->texture ||
+        d->rows[0].diagram->kind != MATH_BLOCK || strcmp(d->rows[0].diagram->source, "{y^2}") ||
+        d->rows[d->count - 1].diagram || d->rows[0].end != strlen("~~~TeX\n\\sq{y}\n~~~"))
         return false;
     edit_move(doc, 9, 0);
     return layout(d) && !d->rows[0].diagram && d->view.lines[0].expanded &&
@@ -8447,6 +8484,32 @@ static bool browser_copy_click(int type, const EmscriptenMouseEvent *m, void *co
 #endif
 #endif
 
+#ifndef __EMSCRIPTEN__
+static bool smoke_dpi(Desktop *d)
+{
+    const float scales[] = {1.5f, 2.0f};
+    for (size_t i = 0; i < SDL_arraysize(scales); i++) {
+        float scale = scales[i];
+        if (!SDL_SetRenderScale(d->renderer, scale, scale) || !layout(d) ||
+            d->width != (int)(960 / scale) || d->height != (int)(680 / scale))
+            return false;
+        SDL_Rect area;
+        input_area(d, (SDL_Rect){40, 60, 2, 20});
+        if (!SDL_GetTextInputArea(d->window, &area, NULL) || area.x != 40 * scale ||
+            area.y != 60 * scale || area.w != 2 * scale || area.h != 20 * scale)
+            return false;
+        SDL_Event motion = {.motion = {.type = SDL_EVENT_MOUSE_MOTION,
+                                       .windowID = SDL_GetWindowID(d->window),
+                                       .x = area.x,
+                                       .y = area.y}};
+        event(d, &motion);
+        if (motion.motion.x != 40 || motion.motion.y != 60) return false;
+    }
+    SDL_Event changed = {.type = SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED};
+    return event(d, &changed) && d->layout && paint(d) && d->width == 960;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     static Desktop d;
@@ -8470,6 +8533,10 @@ int main(int argc, char **argv)
     bool watch_test = argc == 2 && !strcmp(argv[1], "--smoke-watch");
     bool vim_test = watch_test || (argc == 2 && !strcmp(argv[1], "--smoke-vim"));
     bool edit_test = argc == 2 && !strcmp(argv[1], "--smoke-edit");
+#ifndef __EMSCRIPTEN__
+    bool dpi_test = argc == 2 && !strcmp(argv[1], "--smoke-dpi");
+    edit_test |= dpi_test;
+#endif
     bool preview_test = argc == 2 && !strcmp(argv[1], "--smoke-preview");
 #ifdef XIE_WEB_HEADLESS
     bool clipboard_test = argc == 2 && !strcmp(argv[1], "--smoke-clipboard");
@@ -8542,10 +8609,16 @@ int main(int argc, char **argv)
     frame = SDL_CreateSurface(960, 680, SDL_PIXELFORMAT_RGBA32);
     if (!frame || !(d.renderer = SDL_CreateSoftwareRenderer(frame))) goto done;
 #else
-    if (!SDL_CreateWindowAndRenderer(
-            "xie", 960, 680, SDL_WINDOW_RESIZABLE | (smoke || d.capture ? SDL_WINDOW_HIDDEN : 0),
-            &d.window, &d.renderer))
-        goto done;
+    SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
+    if (smoke || d.capture) flags |= SDL_WINDOW_HIDDEN;
+#ifndef __EMSCRIPTEN__
+    else
+        flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
+    if (!SDL_CreateWindowAndRenderer("xie", 960, 680, flags, &d.window, &d.renderer)) goto done;
+#ifndef __EMSCRIPTEN__
+    if (!smoke && !d.capture && !display_scale(&d)) goto done;
+#endif
 #endif
     int arg = shot_search ? 4 : d.capture ? 3 : 1;
     if (arg + 1 < argc && !strcmp(argv[arg], "--root")) {
@@ -8639,6 +8712,9 @@ int main(int argc, char **argv)
         if (!smoke_session(&d, phase)) goto done;
         d.quit = true;
 #ifndef __EMSCRIPTEN__
+    } else if (dpi_test) {
+        if (!smoke_dpi(&d)) goto done;
+        d.quit = true;
     } else if (watch_test) {
         if (!smoke_watch(&d) || !smoke_watch_links(&d)) goto done;
         d.quit = true;

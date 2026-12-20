@@ -89,30 +89,67 @@ static const Definition *find(const MathMacros *m, const char *name, size_t n)
     return NULL;
 }
 
-static int define(MathMacros *m, Span line)
+typedef struct {
+    Span name, body, fallback;
+    unsigned args;
+} MacroParts;
+
+static int parse_definition(Span line, MacroParts *parts)
 {
     size_t at = 0;
     spaces(line, &at);
-    if (line.len - at < 11 || memcmp(line.data + at, "\\newcommand", 11)) return 1;
+    if (line.len - at < 11 || memcmp(line.data + at, "\\newcommand", 11)) return 0;
     at += 11;
     Span name, body;
-    if (!group(line, &at, &name) || name.len < 2 || name.len > 65 || name.data[0] != '\\') return 1;
+    if (!group(line, &at, &name) || name.len < 2 || name.len > 65 || name.data[0] != '\\') return 0;
     for (size_t i = 1; i < name.len; i++)
-        if (!alpha(name.data[i])) return 1;
+        if (!alpha(name.data[i])) return 0;
     spaces(line, &at);
     unsigned args = 0;
     if (line.len - at >= 3 && line.data[at] == '[' && line.data[at + 2] == ']') {
         args = (unsigned)(line.data[at + 1] - '0');
-        if (args > 9) return 1;
+        if (args > 9) return 0;
         at += 3;
     }
     Span fallback = {0};
     spaces(line, &at);
-    if (args && at < line.len && line.data[at] == '[' && !optional(line, &at, &fallback)) return 1;
+    if (args && at < line.len && line.data[at] == '[' && !optional(line, &at, &fallback)) return 0;
     if (!group(line, &at, &body) || !body.len || body.len > 4096 || fallback.len > 4096 - body.len)
-        return 1;
+        return 0;
     spaces(line, &at);
-    if (at != line.len || find(m, name.data + 1, name.len - 1)) return 1;
+    if (at != line.len) return 0;
+    *parts = (MacroParts){name, body, fallback, args};
+    return 1;
+}
+
+int math_definitions_only(const char *s, size_t n)
+{
+    int found = 0;
+    while (n) {
+        const char *lf = memchr(s, '\n', n);
+        size_t len = lf ? (size_t)(lf - s) : n;
+        Span line = {s, len - (len && s[len - 1] == '\r')};
+        size_t at = 0;
+        spaces(line, &at);
+        if (at != line.len) {
+            MacroParts parts;
+            if (!parse_definition(line, &parts)) return 0;
+            found = 1;
+        }
+        if (!lf) break;
+        s += len + 1;
+        n -= len + 1;
+    }
+    return found;
+}
+
+static int define(MathMacros *m, Span line)
+{
+    MacroParts parts;
+    if (!parse_definition(line, &parts)) return 1;
+    Span name = parts.name, body = parts.body, fallback = parts.fallback;
+    unsigned args = parts.args;
+    if (find(m, name.data + 1, name.len - 1)) return 1;
     size_t extra = fallback.data ? fallback.len + 1 : 0;
     Definition *d = calloc(1, sizeof *d + body.len + extra);
     if (!d) return 0;

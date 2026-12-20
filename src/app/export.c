@@ -129,7 +129,7 @@ static int body(const char *lang, int display, const char *src, size_t len, void
 #endif
     if (!lang || html_equal(lang, n, "math") || html_equal(lang, n, "latex") ||
         html_equal(lang, n, "tex")) {
-        if (len <= 65536) {
+        if (len <= 65536 && (!lang || !math_definitions_only(src, len))) {
             xie_buffer expanded = {0};
             const char *expr = src;
             size_t size = len;

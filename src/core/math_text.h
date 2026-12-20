@@ -3,6 +3,7 @@
 
 typedef struct MathMacros MathMacros;
 void math_macros_free(MathMacros *m);
+int math_definitions_only(const char *s, size_t n);
 int math_collect(View *v, const Edit *doc, ViewMode mode, MathMacros **macros);
 int math_build(View *v, const Edit *doc, ViewMode mode, MathMacros **macros);
 int math_expand(const MathMacros *m, const char *s, size_t n, xie_buffer *out);

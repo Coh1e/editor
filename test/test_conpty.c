@@ -517,8 +517,11 @@ int main(int argc, char **argv)
     CHECK(send_keys("c") && until("Theme < Terminal >"));
     CHECK(send_keys("jjj") && until("Dracula"));
     CHECK(send_keys("\t") && until("Line numbers"));
+    CHECK(send_keys("k") && until("Mermaid < auto >"));
+    CHECK(send_keys("l") && until("Mermaid < text >"));
     CHECK(send_keys("k") && until("Remote images < on demand >"));
     CHECK(send_keys("l") && until("Remote images < auto >"));
+    CHECK(send_keys("j") && until("Mermaid < text >"));
     CHECK(send_keys("j") && until("Line numbers"));
     CHECK(send_keys("\003") && until("Preview"));
     CHECK(send_keys("V") && until("LINES L2"));

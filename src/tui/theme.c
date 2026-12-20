@@ -138,6 +138,12 @@ static const char *table_mode(int compact)
     return compact ? "compact" : "wrap";
 }
 
+const char *term_mermaid_name(int mode)
+{
+    static const char *const names[MERMAID_MODES] = {"auto", "text", "image"};
+    return names[mode];
+}
+
 static void preference_value(char *out, int key, int value)
 {
     if (key == THEME) {
@@ -153,10 +159,9 @@ static void preference_value(char *out, int key, int value)
         strcpy(out, value ? "\"right\"" : "\"left\"");
     else if (key == SEARCH)
         strcpy(out, value ? "\"full_line\"" : "\"snippet\"");
-    else if (key == MERMAID_MODE) {
-        static const char *const modes[MERMAID_MODES] = {"auto", "text", "image"};
-        snprintf(out, 64, "\"%s\"", modes[value]);
-    } else if (key == MATH_MODE)
+    else if (key == MERMAID_MODE)
+        snprintf(out, 64, "\"%s\"", term_mermaid_name(value));
+    else if (key == MATH_MODE)
         snprintf(out, 64, "\"%s\"", term_math_name(value));
     else if (key == TABLE_MODE)
         snprintf(out, 64, "\"%s\"", table_mode(value));
@@ -315,6 +320,8 @@ int term_preferences_save(const Project *before, const Project *after)
     int next[KEYS] = {after->theme,   after->numbers,   after->tree,
                       after->right,   after->full_line, after->math_mode,
                       after->compact, after->width,     after->tree_width ? after->tree_width : 24};
+    old[MERMAID_MODE] = before->mermaid_mode;
+    next[MERMAID_MODE] = after->mermaid_mode;
     if (!memcmp(old, next, sizeof old)) return 1;
     Preferences prefs = {0};
     if (!preferences_read(&prefs)) return 0;
