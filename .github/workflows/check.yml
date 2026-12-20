@@ -67,6 +67,9 @@ jobs:
             -DCMAKE_OSX_ARCHITECTURES="$ARCH"
       - name: Build
         run: cmake --build build --parallel 3
+      - name: Exercise registration and immediate writes on Intel
+        if: matrix.arch == 'x86_64'
+        run: cmake --build build --target watch-stress
       - name: Check binaries, PTY and headless SDL
         run: ctest --test-dir build --no-tests=error --output-on-failure
       - name: Exercise editing, undo and indexing

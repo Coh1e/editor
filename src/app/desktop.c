@@ -6631,13 +6631,18 @@ static bool disk_update(Desktop *d)
     return true;
 }
 
-static bool wait_disk(Desktop *d)
+#define wait_disk(d) wait_disk_at(d, __LINE__)
+static bool wait_disk_at(Desktop *d, int line)
 {
-    Uint64 end = SDL_GetTicks() + 3000;
+    Uint64 start = SDL_GetTicks(), end = start + 3000;
     SDL_Event ev;
     for (;;) {
         Uint64 now = SDL_GetTicks();
-        if (now >= end || !SDL_WaitEventTimeout(&ev, (Sint32)(end - now))) return false;
+        if (now >= end || !SDL_WaitEventTimeout(&ev, (Sint32)(end - now))) {
+            SDL_Log("desktop-watch: no disk batch at desktop.c:%d after %llu ms", line,
+                    (unsigned long long)(SDL_GetTicks() - start));
+            return false;
+        }
         if (ev.type == d->disk_event && disk_update(d)) return true;
     }
 }
@@ -6685,9 +6690,10 @@ finish:
     return ok;
 }
 
-static bool wait_refresh(Desktop *d)
+#define wait_refresh(d) wait_refresh_at(d, __LINE__)
+static bool wait_refresh_at(Desktop *d, int line)
 {
-    if (!wait_disk(d)) return false;
+    if (!wait_disk_at(d, line)) return false;
     refresh_links(d);
     if (!d->refreshed.worker) return false;
     SDL_WaitThread(d->refreshed.worker, NULL);
@@ -6805,6 +6811,8 @@ finish:
     SDL_RemovePath(temp);
     return ok;
 }
+#undef wait_disk
+#undef wait_refresh
 #endif
 
 static bool smoke_tab_strip(Desktop *d)

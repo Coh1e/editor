@@ -135,6 +135,26 @@ static void shutdown_loop(uv_async_t *async)
     uv_close((uv_handle_t *)async, NULL);
 }
 
+#ifdef __APPLE__
+/* libuv 1.51 queues directory starts on its CF thread. Stopping a directory
+   handle waits for that thread to rebuild the stream with the remaining
+   subscriptions. Use one temporary registration per batch, off the UI thread.
+   The handle stays alive on the monitor stack until uv_run drains its close. */
+static int arm_directories(Watch *w, uv_fs_event_t *barrier)
+{
+    Folder *folder = w->folders;
+    while (folder && !uv_is_active((uv_handle_t *)&folder->handle)) folder = folder->next;
+    if (!folder) return UV_ENOENT;
+    int err = uv_fs_event_init(&w->loop, barrier);
+    if (err) return err;
+    barrier->data = w;
+    err = uv_fs_event_start(barrier, changed, folder->path, 0);
+    if (!err) err = uv_fs_event_stop(barrier);
+    uv_close((uv_handle_t *)barrier, NULL);
+    return err;
+}
+#endif
+
 static int monitor(void *arg)
 {
     Watch *w = arg;
@@ -148,6 +168,13 @@ static int monitor(void *arg)
         subscribe(w, p, false);
         slash[1] = keep;
     }
+#ifdef __APPLE__
+    uv_fs_event_t barrier;
+    int err = arm_directories(w, &barrier);
+    if (err) SDL_Log("Directory registration: %s", uv_strerror(err));
+    /* A tree entry can change before the first stream starts, too. */
+    w->names = w->root != NULL;
+#endif
     /* Reconcile writes between the initial read and directory registration. */
     collect(&w->timer);
     uv_run(&w->loop, UV_RUN_DEFAULT);
