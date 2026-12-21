@@ -71,7 +71,9 @@ function styleReading(delta=0){
     if(delta)localStorage.setItem(key,String(size));
     ui("size").textContent=size+" px";
     ui("wrapLabel").hidden=!source;
-    ui("toc").textContent=tr("Contents","目录");
+    ui("toc").textContent=tr("Contents","目录")+" t";
+    toggle.textContent=(source?tr("Preview","预览"):tr("Source","源码"))+" s";
+    ui("keys").setAttribute("aria-label",tr("Keyboard shortcuts","快捷键帮助"));
     ui("wrapLabel").querySelector("span").textContent=tr("Wrap","换行");
     wrap.checked=localStorage.getItem("reader.text.wrap")!=="0";
     const el=source?ui("plain"):main;
@@ -107,6 +109,35 @@ ui("toc").onclick=()=>{
     }
     outline.showModal();
 };
+ui("keys").onclick=()=>{
+    outline.replaceChildren();
+    const close=document.createElement("button");
+    close.textContent=tr("Close","关闭")+" · Esc";
+    close.onclick=()=>outline.close();
+    outline.append(close);
+    const rows=[[tr("Key","按键"),tr("Action","操作")],["t",tr("Contents","目录")],
+        ["s",tr("Source / preview","源码 / 预览")],["+ / −",tr("Text size","字号")],
+        ["?",tr("Shortcuts","快捷键帮助")],["Esc",tr("Close","关闭")]];
+    for(const cells of rows){
+        const row=document.createElement("div");row.className="keyrow";
+        for(const value of cells){
+            const cell=document.createElement("span");cell.textContent=value;row.append(cell);
+        }
+        outline.append(row);
+    }
+    outline.showModal();
+};
+window.addEventListener("keydown",event=>{
+    if(event.ctrlKey||event.metaKey||event.altKey||event.repeat||toggle.disabled)return;
+    if(outline.open){
+        if(event.key==="?")outline.close();
+        return;
+    }
+    const id=new Map([["t","toc"],["s","source"],["+","more"],["-","less"],["?","keys"]]).get(event.key);
+    if(id){event.preventDefault();ui(id).click()}
+});
+const footer=document.querySelector("footer");
+new ResizeObserver(()=>document.body.style.paddingBottom=(footer.offsetHeight+24)+"px").observe(footer);
 function display() {
     document.querySelector("footer").hidden=false;
     const ticket=++revision;
