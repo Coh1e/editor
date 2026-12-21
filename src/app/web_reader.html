@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'unsafe-inline'; img-src blob:; base-uri 'none'">
+<title>xie · Markdown</title>
+<style>
+body{max-width:920px;margin:auto;padding:24px;color:#1f2328;font:16px/1.55 system-ui;overflow-wrap:anywhere}
+header{display:flex;align-items:center;gap:1em;font:15px monospace;border-bottom:1px solid #d1d9e0;padding-bottom:14px}
+strong#file{flex:1}button{background:none;border:0;font:inherit;cursor:pointer}button,a{color:#0969da}
+h1,h2{border-bottom:1px solid #d1d9e0;padding-bottom:.3em;line-height:1.25}
+blockquote{color:#59636e;border-left:4px solid #d1d9e0;padding-left:1em;margin-left:0}
+pre,code{background:#f6f8fa;border-radius:6px;font:14px/1.5 monospace}code{padding:.15em .35em}
+pre{padding:16px;overflow:auto}pre code{padding:0}img{max-width:100%}table{border-collapse:collapse;display:block;overflow:auto}
+th,td{border:1px solid #d1d9e0;padding:6px 13px}tr:nth-child(even){background:#f6f8fa}
+.keyword{color:#cf222e}output{color:#953800}button:disabled{color:gray}
+</style>
+<header>xie <strong id="file">Markdown</strong><button id="open">Open</button><button disabled id="source">Source</button></header>
+<input type="file" accept=".md,.markdown" hidden>
+<output role="status"></output><main></main>
+<script type="module" src="reader.js"></script>
+</html>

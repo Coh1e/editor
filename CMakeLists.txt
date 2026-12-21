@@ -8,6 +8,24 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "build type" FORCE)
 endif()
 
+
+option(XIE_WEB_READER_ONLY "Build the standalone read-only Markdown site" OFF)
+if(XIE_WEB_READER_ONLY)
+  if(NOT EMSCRIPTEN)
+    message(FATAL_ERROR "Use emcmake for XIE_WEB_READER_ONLY")
+  endif()
+  add_executable(xie_web_reader src/app/web_reader.c third_party/md4c/md4c.c
+      third_party/md4c/md4c-html.c third_party/md4c/entity.c)
+  target_include_directories(xie_web_reader PRIVATE third_party/md4c)
+  set_target_properties(xie_web_reader PROPERTIES OUTPUT_NAME app SUFFIX ".js")
+  target_link_options(xie_web_reader PRIVATE --no-entry -sMODULARIZE -sEXPORT_ES6
+      -sALLOW_MEMORY_GROWTH -sENVIRONMENT=web -sDYNAMIC_EXECUTION=0
+      "-sEXPORTED_FUNCTIONS=_malloc,_free,_render" "-sEXPORTED_RUNTIME_METHODS=UTF8ToString,HEAPU8")
+  configure_file(src/app/web_reader.html index.html COPYONLY)
+  configure_file(src/app/web_reader.js reader.js COPYONLY)
+  return()
+endif()
+
 enable_testing()
 include(tools/render_bundle.cmake)
 set(reader_commands src/app/reader.c src/app/check_links.c src/app/export.c)

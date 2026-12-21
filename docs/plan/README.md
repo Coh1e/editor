@@ -2,6 +2,11 @@
 
 [v0.3.0](https://github.com/Coh1e/xie/releases/tag/v0.3.0) 为预发行版，标签指向 626da72。按用户决定保留 [v0.2.0](https://github.com/Coh1e/xie/releases/tag/v0.2.0) 为 Latest。仍需实机验收。
 
+## Explorer 独立阅读入口
+
+- [x] 构建只读 WASM 阅读器，支持 GitHub 风格渲染和只读源码切换。
+- [x] 验证同源新标签页交接、当前目录内的图片与链接、越界授权和离线使用。Edge 已验证相对链接和图片、越界提示、重启后离线渲染及中英切换。
+
 ## v0.3.0 后续
 
 - [x] 复核功能并集并补齐滚轮焦点、文件树状态色和 Mermaid 字符图布局，详见[功能对照](comparison.md)及第 1 项。WSL Linux 26/26，WASM Node 22/22，Windows 完整门禁含 30 秒 fuzz 通过，三种协议各 34 图通过。
