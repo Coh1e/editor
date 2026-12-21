@@ -15,7 +15,7 @@ function translate(){
 }
 language.onclick=()=>{
     localStorage.setItem("explorer.language",tr("zh","en"));
-    translate();
+    translate();styleReading();
 };
 const urls = new Set();
 let revision=0, text="", root=null, dir=[], source=false;
@@ -63,13 +63,62 @@ function highlight(code) {
     }
     code.append(value.slice(offset));
 }
+const ui=id=>document.getElementById(id);
+const outline=ui("outline"),wrap=ui("wrap");
+function styleReading(delta=0){
+    const key=source?"reader.text.size":"reader.markdown.size";
+    const size=Math.max(13,Math.min(24,(Number(localStorage.getItem(key))||(source?16:18))+delta));
+    if(delta)localStorage.setItem(key,String(size));
+    ui("size").textContent=size+" px";
+    ui("wrapLabel").hidden=!source;
+    ui("toc").textContent=tr("Contents","目录");
+    ui("wrapLabel").querySelector("span").textContent=tr("Wrap","换行");
+    wrap.checked=localStorage.getItem("reader.text.wrap")!=="0";
+    const el=source?ui("plain"):main;
+    if(!el)return;
+    el.style.fontSize=size+"px";
+    if(source)el.style.whiteSpace=wrap.checked?"pre-wrap":"pre";
+}
+function keepPosition(change){
+    const blocks=()=>source?[...main.querySelectorAll("#plain>span")]:[...main.children];
+    const before=blocks(),index=before.findIndex(el=>el.getBoundingClientRect().bottom>0);
+    const top=index<0?0:before[index].getBoundingClientRect().top;
+    const ratio=scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight);
+    change();
+    const after=blocks();
+    if(before.length===after.length&&after[index])window.scrollBy(0,after[index].getBoundingClientRect().top-top);
+    else window.scrollTo(0,ratio*(document.documentElement.scrollHeight-innerHeight));
+}
+ui("less").onclick=()=>keepPosition(()=>styleReading(-1));
+ui("more").onclick=()=>keepPosition(()=>styleReading(1));
+wrap.onchange=()=>keepPosition(()=>{localStorage.setItem("reader.text.wrap",wrap.checked?"1":"0");styleReading()});
+ui("toc").onclick=()=>{
+    outline.replaceChildren();
+    const add=(label,fn,depth=0)=>{
+        const b=document.createElement("button");b.textContent=label;b.style.paddingLeft=depth+"em";
+        b.onclick=()=>{outline.close();fn()};outline.append(b);
+    };
+    add(tr("Close","关闭"),()=>{});
+    const items=main.querySelectorAll(source?"#plain>span":"h1,h2,h3,h4,h5,h6");
+    for(const el of items){
+        const match=source?/^(#{1,6}) +(.+)/.exec(el.textContent):null;
+        if(source&&!match)continue;
+        add(source?match[2]:el.textContent,()=>el.scrollIntoView(),source?match[1].length:Number(el.tagName[1]));
+    }
+    outline.showModal();
+};
 function display() {
+    document.querySelector("footer").hidden=false;
     const ticket=++revision;
     for (const url of urls) URL.revokeObjectURL(url);
     urls.clear();
     toggle.disabled=false; toggle.textContent=source?tr("Preview","预览"):tr("Source","源码");
     if (source) {
-        const pre=document.createElement("pre"); pre.textContent=text; main.replaceChildren(pre); return;
+        const pre=document.createElement("pre");pre.id="plain";
+        for(const block of text.split(/(?=^#{1,6} )/m)){
+            const span=document.createElement("span");span.textContent=block;pre.append(span);
+        }
+        main.replaceChildren(pre);styleReading();return;
     }
     const template=document.createElement("template");
     template.innerHTML=render(text);
@@ -112,7 +161,7 @@ function display() {
             };
         }
     }
-    main.replaceChildren(tree);
+    main.replaceChildren(tree);styleReading();
 }
 async function openFile(handle,parent=null,parts=[]) {
     try {
@@ -124,7 +173,7 @@ async function openFile(handle,parent=null,parts=[]) {
         display();window.scrollTo(0,0);
     } catch(error) {status.textContent=error.message;}
 }
-toggle.onclick=()=>{source=!source;display();};
+toggle.onclick=()=>keepPosition(()=>{source=!source;display()});
 input.onchange=()=>{if(input.files.length) openFile(input.files[0]);};
 document.querySelector("#open").onclick=()=>input.click();
 if (window.opener) {
@@ -132,6 +181,14 @@ if (window.opener) {
         if (event.origin!==location.origin || event.source!==window.opener || event.data?.type!=="xie:open") return;
         window.removeEventListener("message",receive);
         window.opener=null;
+        const channel=event.ports[0];
+        if(channel)channel.onmessage=({data})=>{
+            const sound=ui("sound");sound.replaceChildren();
+            if(!data.name)return;
+            for(const [i,name] of [data.name,data.paused?tr("Resume","继续"):tr("Pause","暂停"),tr("Stop","停止")].entries()){
+                const b=document.createElement("button");b.textContent=name;b.onclick=()=>channel.postMessage(i);sound.append(b);
+            }
+        };
         openFile(event.data.file,event.data.parent);
     }
     window.addEventListener("message",receive);

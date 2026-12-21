@@ -14,9 +14,23 @@ pre,code{background:#f6f8fa;border-radius:6px;font:14px/1.5 monospace}code{paddi
 pre{padding:16px;overflow:auto}pre code{padding:0}img{max-width:100%}table{border-collapse:collapse;display:block;overflow:auto}
 th,td{border:1px solid #d1d9e0;padding:6px 13px}tr:nth-child(even){background:#f6f8fa}
 .keyword{color:#cf222e}output{color:#953800}button:disabled{color:gray}
+body{padding:12px clamp(12px,4vw,32px) 112px;font:18px/1.8 Georgia,serif;max-width:42em}
+header{flex-wrap:wrap;gap:10px}
+button{text-decoration:underline;text-underline-offset:3px;min-height:40px}
+footer{position:fixed;inset:auto 0 0;background:Canvas;color:CanvasText;border-top:1px solid #bbc7d9;padding:0 3%;display:flex;justify-content:space-between;gap:0 6px;align-items:center;flex-wrap:wrap;font:14px Consolas,monospace}
+footer button{padding:0 2px;min-height:44px}
+#outline{border:1px solid #bbc7d9;max-width:85vw;max-height:75vh;overflow:auto}
+#outline button{display:block;text-align:left}
+#plain{font-family:Consolas,monospace;background:none;padding:0;line-height:1.68}
+#sound{display:flex;align-items:center;gap:12px;max-width:46%}
+#sound button:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sound button{flex:none}#sound button:first-child{flex:1}
+@media(max-width:720px){#sound:not(:empty){border-top:1px solid #bbc7d9;min-width:100%}#sound button:first-child{text-align:left}footer{font-size:13px;padding:0 2%}}
 </style>
-<header>xie <strong id="file">Markdown</strong><button id="open">Open</button><button disabled id="source">Source</button></header>
+<header><strong id="file">Markdown</strong><button id="open">Open</button></header>
 <input type="file" accept=".md,.markdown" hidden>
 <output role="status"></output><main></main>
+<dialog id="outline"></dialog>
+<footer hidden><button id="toc">Contents</button><label id="wrapLabel"><input id="wrap" type="checkbox"><span></span></label><span><button id="less">A−</button> <span id="size"></span> <button id="more">A+</button></span><button id="source" disabled>Source</button><div id="sound"></div></footer>
 <script type="module" src="reader.js"></script>
 </html>
