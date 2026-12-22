@@ -71,12 +71,12 @@ Chrome 的虚拟时钟可早于真实 IndexedDB 回调结束，旧检查曾以 0
 Windows 本机 Edge 未返回 DOM，未用它验证跨进程恢复。
 Linux x64 在 WSL、ARM64 在 QEMU 下各通过 35 项 CTest，包含公式和图表。
 
-2026-12-18（北京时间），提交 `8e9ac6d` 通过[应用检查](https://github.com/Coh1e/xie/actions/runs/50183517152)
-与[六平台发布检查](https://github.com/Coh1e/xie/actions/runs/50183534486)。Windows MinGW、
+2026-12-18（北京时间），提交 `8e9ac6d` 通过[应用检查](https://github.com/Coh1e/www-editor/actions/runs/50183517152)
+与[六平台发布检查](https://github.com/Coh1e/www-editor/actions/runs/50183534486)。Windows MinGW、
 Linux x64 和 ARM64、macOS Intel 和 Apple Silicon、WASM 均通过无 Rust 的消费端验证。
 macOS 使用系统 make，避免过滤 Rust 所在目录时一并隐藏 Ninja。Linux 在 libgit2 的局部作用域
 启用 C 扩展，使 glibc 对配置探针公开 stat.st_mtim。WASM 另通过浏览器输入与持久化检查。
-[xie-render-v1](https://github.com/Coh1e/xie/releases/tag/xie-render-v1) 包含六份归档和六份
+[xie-render-v1](https://github.com/Coh1e/www-editor/releases/tag/xie-render-v1) 包含六份归档和六份
 校验文件。发布后从空缓存匿名下载、逐包校验和离线复用均已通过。
 
 每个阶段交付可运行、可验证的版本，从 M0 起持续执行性能与稳定性检查。

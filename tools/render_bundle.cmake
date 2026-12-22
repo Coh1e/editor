@@ -7,7 +7,7 @@ set(EDITOR_RENDER_CACHE "${CMAKE_BINARY_DIR}/render-cache" CACHE PATH "Verified 
 set(EDITOR_RENDER_URL "" CACHE STRING "Override the versioned renderer release directory")
 # Keep the default version out of CMakeCache.txt so a new tag applies on reconfigure.
 if(NOT EDITOR_RENDER_URL)
-  set(EDITOR_RENDER_URL "https://github.com/Coh1e/editor/releases/download/${render_release}")
+  set(EDITOR_RENDER_URL "https://github.com/Coh1e/www-editor/releases/download/${render_release}")
 endif()
 if(CMAKE_SCRIPT_MODE_FILE)
   # The CMake regression test calls the resolver without a compiler.

@@ -126,9 +126,9 @@ int http_latest_release(char tag[64])
                     "--write-out",
                     "%{redirect_url}",
                     "--url",
-                    "https://github.com/Coh1e/xie/releases/latest",
+                    "https://github.com/Coh1e/www-editor/releases/latest",
                     NULL};
-    const char prefix[] = "https://github.com/Coh1e/xie/releases/tag/";
+    const char prefix[] = "https://github.com/Coh1e/www-editor/releases/tag/";
     char result[256];
     size_t n = 0;
     if (execute(args, result, sizeof result, &n) || n != strlen(result) ||

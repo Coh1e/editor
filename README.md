@@ -1,4 +1,4 @@
-# editor
+# www-editor
 
 [项目文档](docs/README.md)
 
@@ -40,4 +40,4 @@ ctest --test-dir build/core --output-on-failure
 
 原生工程可链接 `editor_core`、`editor_reader` 和 `editor_tools`，分别复用编辑会话、文档读取、链接检查与 HTML 导出。Windows 原生构建保留 `editor-win32`。可选 SDL3 宿主用 `-DEDITOR_DESKTOP=ON` 构建 `editor-desktop`。TUI 和独立命令行阅读器已移除。
 
-[验收清单](docs/plan/markdown.md) · [迁移前的版本说明](https://github.com/Coh1e/editor/blob/d84ff0d4b89b0df87f318a4e66b53e8a0c07e3a0/README.md)
+[验收清单](docs/plan/markdown.md) · [迁移前的版本说明](https://github.com/Coh1e/www-editor/blob/d84ff0d4b89b0df87f318a4e66b53e8a0c07e3a0/README.md)

@@ -1,4 +1,4 @@
-# editor 能力与验收清单
+# www-editor 能力与验收清单
 
 旧版基线沿用[功能对照](comparison.md)、[桌面用例](manual/desktop.md)和[浏览器用例](manual/browser.md)。Win32 归档对照 legacy-gui，SDL3 与 TUI 对照迁移前的 d84ff0d。下表只记录新入口，不把旧版通过记录带入新版本。
 

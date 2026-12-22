@@ -12,7 +12,7 @@
 | §5 表格与图形 | TUI 表格可横纵平移、放大和编辑单元格。新增 mermaid_mode 的 auto/text/image，沿用 xie 默认 auto。Linux 三种图形协议各 34 种图表通过。desktop-table、desktop-formula、desktop-image、desktop-diagram 通过。 | Merman 使用 auto/canonical/compact。参考版 mermaid-text 的 Sugiyama/Native 不是同一组算法，未引入第二套 Rust 后端。 |
 | §6 共享边界 | C11 经 C ABI 调用渲染器，桌面和浏览器共用 SDL 代码。终端协议只适用于 TUI。 | test_tui.c 注入索引取消、交错扫描完成与退出、过期重载。实机资源变化待验。 |
 | 阅读器 CLI | 参考 tests 下 section_extract、export_html、check_links。test/export.cmake 增加跨平台标准输入 Unicode 章节与文本导出回归。 | 分开验收桌面界面和浏览器交互，Node 仅验证命令行。 |
-| 预编译依赖 | [1b22f16 六平台复测](https://github.com/Coh1e/xie/actions/runs/50560078338) 全通过。renderers.yml 设 reuse_release=true、publish=false，跳过 Rust 生产与发布。 | 新增 Mermaid 模式在此提交之后，验收证据分开记录。 |
+| 预编译依赖 | [1b22f16 六平台复测](https://github.com/Coh1e/www-editor/actions/runs/50560078338) 全通过。renderers.yml 设 reuse_release=true、publish=false，跳过 Rust 生产与发布。 | 新增 Mermaid 模式在此提交之后，验收证据分开记录。 |
 
 - [x] 复测 Unicode 章节和文本导出。Windows 两个命令行入口、WSL Linux 9/9 项及上述六个平台通过。WASM 用 Node 和标准输入，浏览器另验 DOM 和 IndexedDB。
 - [x] 复测索引与保存异常。Windows 通过 tui-index-bench，第三轮 10000 条目 28.70 ms，冲突与撤销见上表。
@@ -33,6 +33,6 @@ WSL Linux 的 tui-fuzz-10m 通过，19,847,280 次编辑、103,392 次索引比�
 
 增加 mermaid_mode 后 Windows 完整 check.ps1 通过，CTest 44 项通过，1 项剪贴板隔离测试跳过。三种协议各 34 种图表通过。WSL Linux 9/9 项通过。
 
-[1b22f16 常规 CI](https://github.com/Coh1e/xie/actions/runs/50560077756) 通过。Windows 首轮 600 秒验收中，Core 做了 40,325,825 次编辑、630,092 次索引重建，私有内存峰值 8.0 MB，句柄 63 → 63。TUI 做了 14,788,320 次编辑、77,024 次索引比较，598 次采样中句柄保持 108。无头 IME 完成 2,282,164 轮，私有内存峰值 21.7 MB，句柄 146 → 152。该轮早于 mermaid_mode。
+[1b22f16 常规 CI](https://github.com/Coh1e/www-editor/actions/runs/50560077756) 通过。Windows 首轮 600 秒验收中，Core 做了 40,325,825 次编辑、630,092 次索引重建，私有内存峰值 8.0 MB，句柄 63 → 63。TUI 做了 14,788,320 次编辑、77,024 次索引比较，598 次采样中句柄保持 108。无头 IME 完成 2,282,164 轮，私有内存峰值 21.7 MB，句柄 146 → 152。该轮早于 mermaid_mode。
 
 同一 build 目录不要并发启动多个 CMake 配置。首次并行启动导致两个目标配置冲突、查询头文件重复生成。已串行重跑 preset 恢复，首轮 Core 和 TUI 用目标对应程序及相同参数重跑成功。

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-editor 以 www-explorer 和独立网页为主要宿主，C 核心也供原生应用复用。按[设计索引](docs/design/README.md)和[计划](docs/plan/README.md)核对当前入口及验收结果。不得把规划中的接口、命令或性能预算当成已有结果。
+www-editor 以 www-explorer 和独立网页为主要宿主，C 核心也供原生应用复用。按[设计索引](docs/design/README.md)和[计划](docs/plan/README.md)核对当前入口及验收结果。不得把规划中的接口、命令或性能预算当成已有结果。
 
 ## 文档与迁移
 
