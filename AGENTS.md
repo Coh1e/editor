@@ -1,7 +1,6 @@
 # AGENTS.md
 
-xie 是 Windows 原生 Markdown 写作工具。重写按 [设计索引](docs/design/README.md) §8 推进，先做独立 TUI，
-当前 GUI 与 WASM 范围及验收进度见[计划](docs/plan/README.md)。不得把规划中的接口、命令或性能预算当成已有结果。
+editor 以 www-explorer 和独立网页为主要宿主，C 核心也供原生应用复用。按[设计索引](docs/design/README.md)和[计划](docs/plan/README.md)核对当前入口及验收结果。不得把规划中的接口、命令或性能预算当成已有结果。
 
 ## 文档与迁移
 

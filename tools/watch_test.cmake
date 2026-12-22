@@ -29,4 +29,4 @@ set_tests_properties(watch-start PROPERTIES TIMEOUT 12)
 add_custom_target(watch-stress
   COMMAND ${CMAKE_CTEST_COMMAND} --no-tests=error --output-on-failure
     --repeat until-fail:10 -R "^(desktop-watch|watch-start)$"
-  DEPENDS xie-desktop test_watch_start VERBATIM)
+  DEPENDS editor-desktop test_watch_start VERBATIM)

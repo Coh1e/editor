@@ -1,6 +1,17 @@
-# xie 功能并集与验收进度
+# editor 功能并集与验收进度
 
-[v0.3.0](https://github.com/Coh1e/xie/releases/tag/v0.3.0) 为预发行版，标签指向 626da72。按用户决定保留 [v0.2.0](https://github.com/Coh1e/xie/releases/tag/v0.2.0) 为 Latest。仍需实机验收。
+## editor 迁移
+
+以 [Web 优先的目标](../design/README.md) 和[能力清单](markdown.md)为准。旧版本的验收记录作为比对依据。
+
+- [x] 对照旧前端，保留网页编辑功能和原生库接口。终端专用交互不再提供。
+- [x] 验证混合编辑、文档头、跨段替换、撤销、表格和 Wiki 补全。快速重开笔记窗口时忽略上一轮延迟的关闭事件。
+- [x] 两个入口和保存通过 Chrome、Edge 回归。Windows 系统拼音选词、取消与退格、授权写回和从磁盘重开通过。Linux Chrome 通过 GTK Unicode 输入、退格和取消，未测 Linux 拼音候选。
+- [x] 核对文档工具、跨标签寄存器、命名写入、查找和导航、离线会话恢复。Windows 含 SDL 宿主构建 CTest 27/27，基础原生构建 8/8，Emscripten 核心 6/6。
+- [x] 移除 TUI 和 CLI 入口，仓库改为 Coh1e/editor。组合站点、离线重启、便携 EXE 和 ZIP 验证通过。EXE 服务实测 /editor/ 返回 200，/xie/ 返回 404。代码尚未发布。后续发布须将 Explorer 的 EDITOR_SHA 指向已推送并验证的提交。
+
+## 历史版本
+[v0.3.0](https://github.com/Coh1e/editor/releases/tag/v0.3.0) 为预发行版，标签指向 626da72。按用户决定保留 [v0.2.0](https://github.com/Coh1e/editor/releases/tag/v0.2.0) 为 Latest。仍需实机验收。
 
 ## Explorer 独立阅读入口
 
@@ -26,9 +37,9 @@
 3. [ ] **单独验收 GUI 与 WASM。** 按 [D 组](manual/desktop.md)和 [B 组](manual/browser.md)检查原生桌面与浏览器。网页笔记库另存与下载到本机是两个不同操作。
 4. [x] **Windows TUI 启动和首次编辑。** 本轮样本达到 SPEC §7.1 对应预算。10 MB 标签切换与相对链接提交 P95 为 0.544/0.467 ms，1 MB Wiki 跳转 4.700 ms。保留终端接收与物理显示的区别，后者仍需实机。
 5. [ ] **完成 M8 实机验收。** 按第 2、3 项补实机验证。755087f 通过 Windows Core、TUI、无头 IME 和 Linux TUI 各 10 分钟长测。Windows Core 完成 34,677,377 次编辑与 541,835 次索引重建，句柄 63 → 63。TUI 10,430,880 次编辑、54,336 次索引比较，句柄 79 → 79。无头 IME 1,949,842 轮，句柄 145 → 151。Linux TUI 20,829,648 次编辑，108,512 次索引比较，文件描述符 3 → 3。
-   - [x] 755087f 修复 macOS 首次磁盘快照可早于 FSEvents 流启动的竞态。见 SPEC §4 中的目录注册说明和 [Intel 运行日志](https://github.com/Coh1e/xie/actions/runs/50602684164/job/156140964664)。对照组确认启动函数先返回，测试通过信号量控制创建流的时机，验证通知后立即改写。watch-start 和 desktop-watch 各 10 次连续通过，常规套件再各通过 1 次。Apple Silicon 与 [Intel 完整版打包测试](https://github.com/Coh1e/xie/actions/runs/50602705288/job/156141059942) 通过。v0.3.0 旧日志只记录 3.09 秒，不能倒推出具体丢失的事件。
+   - [x] 755087f 修复 macOS 首次磁盘快照可早于 FSEvents 流启动的竞态。见 SPEC §4 中的目录注册说明和 [Intel 运行日志](https://github.com/Coh1e/editor/actions/runs/50602684164/job/156140964664)。对照组确认启动函数先返回，测试通过信号量控制创建流的时机，验证通知后立即改写。watch-start 和 desktop-watch 各 10 次连续通过，常规套件再各通过 1 次。Apple Silicon 与 [Intel 完整版打包测试](https://github.com/Coh1e/editor/actions/runs/50602705288/job/156141059942) 通过。v0.3.0 旧日志只记录 3.09 秒，不能倒推出具体丢失的事件。
    - [x] 独立修复 desktop-watch 的路径干扰。旧查询 keep 会模糊匹配完整路径，工作目录 k-e-e-p、keep 和 watch-packages 失败，k-e-e-x 通过。改用正文专属查询后四个目录均通过，Windows 与 Linux 在固定的 watch-keep 目录各连续通过 5 次。后续若失败，先按断言阶段和等待行号区分过滤与通知。
-   - 755087f 的六平台测试包包含文件监视修复。原 WASM 测试的 [重跑记录](https://github.com/Coh1e/xie/actions/runs/50602705288/job/156143477992) 保留作对照，新的存储检查见[浏览器验收](manual/browser.md)。
+   - 755087f 的六平台测试包包含文件监视修复。原 WASM 测试的 [重跑记录](https://github.com/Coh1e/editor/actions/runs/50602705288/job/156143477992) 保留作对照，新的存储检查见[浏览器验收](manual/browser.md)。
 6. [ ] 逐条复核验收证据后再判断目标是否完成。剩余问题和未验证项继续保留在本文件。
 
 ## 范围与验收资料

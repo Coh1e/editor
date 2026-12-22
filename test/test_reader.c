@@ -20,6 +20,21 @@ static int append(const char *data, size_t len, void *context)
     return 0;
 }
 
+static int resolve_link(const char *path, int wiki, void *context)
+{
+    (void)context;
+    return wiki ? strcmp(path, "目标") != 0 : strcmp(path, "guide.md") != 0;
+}
+
+static int missing_link(ReaderKind kind, size_t offset, unsigned level, const char *text,
+                        size_t len, void *context)
+{
+    (void)offset;
+    (void)level;
+    CHECK(kind != READER_HEADING);
+    return append(text, len, context);
+}
+
 static int visit(ReaderKind kind, size_t offset, unsigned level, const char *text, size_t len,
                  void *context)
 {
@@ -198,5 +213,12 @@ int main(void)
     CHECK(strstr(html, "href=\"guide.md#Other\""));
     src = "---\n# visible";
     CHECK(!reader_section(src, strlen(src), "visible", &start, &end) && start == 4);
+    src = "[ok](#Title) [bad](#gone) [ok](guide.md) [[目标]] [[missing]]\n\n# Title";
+    html[0] = 0;
+    CHECK(!reader_check_links(src, strlen(src), resolve_link, missing_link, html));
+    CHECK(!strcmp(html, "#gonemissing"));
+    html[0] = 0;
+    CHECK(!reader_check_links(src, strlen(src), NULL, missing_link, html));
+    CHECK(!strcmp(html, "#gone"));
     return 0;
 }

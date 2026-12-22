@@ -33,11 +33,11 @@ function Invoke-BuildTarget {
 
 Push-Location $root
 try {
-    $build = 'build' # the same tree `cmake --preset default` configures, and the one humans run
+    $build = 'build/editor-native' # the same tree `cmake --preset default` configures, and the one humans run
 
     # One build directory for the human and the gate. The preset is the single
     # source of the configure flags (MinGW Makefiles, Release, binaryDir build),
-    # so `build\xie.exe` is always the binary this gate just checked. Reconfigure
+    # so `build\editor-win32.exe` is always the binary this gate just checked. Reconfigure
     # every run (cheap) so a build tree created before a target existed picks it
     # up.
     cmake --preset default | Out-Null
@@ -57,7 +57,7 @@ try {
     & cmd.exe /c "ctest --test-dir $build --output-on-failure -R core"
     if ($LASTEXITCODE -ne 0) { throw 'core tests failed' }
 
-    Invoke-BuildTarget -Build $build -Target 'smoke-check' -What 'smoke check (xie --smoke)'
+    Invoke-BuildTarget -Build $build -Target 'smoke-check' -What 'smoke check (editor-win32 --smoke)'
 
     if (-not $Fast) {
         # bench-check enforces every SPEC §3 budget (keystroke, open, frame

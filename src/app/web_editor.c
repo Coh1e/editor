@@ -39,7 +39,9 @@ EMSCRIPTEN_KEEPALIVE char *render(const char *data, unsigned size)
     Output out = {0};
     emit("", 1, &out);
     out.len = 0;
-    if (md_html(data, size, emit, &out, MD_DIALECT_GITHUB | MD_FLAG_NOHTML | MD_FLAG_HIGHLIGHT,
+    if (md_html(data, size, emit, &out,
+                MD_DIALECT_GITHUB | MD_FLAG_NOHTML | MD_FLAG_HIGHLIGHT | MD_FLAG_WIKILINKS |
+                    MD_FLAG_LATEXMATHSPANS,
                 0) ||
         out.failed) {
         free(out.p);

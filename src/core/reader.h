@@ -48,3 +48,10 @@ int reader_outline(ReaderOutline *out, const char *src, size_t len);
 /* Build the same IDs while visiting non-heading links in source order. */
 int reader_index(ReaderOutline *out, const char *src, size_t len, ReaderVisit links, void *context);
 void reader_outline_free(ReaderOutline *out);
+
+/* Local anchors are checked in memory. The host may resolve other targets
+   within its own permissions. Return 0 for valid, 1 for broken, -1 on error.
+   A NULL resolver skips non-local targets. No I/O is performed by the core. */
+typedef int (*ReaderResolve)(const char *target, int wiki, void *context);
+int reader_check_links(const char *src, size_t len, ReaderResolve resolve, ReaderVisit broken,
+                       void *context);

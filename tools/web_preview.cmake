@@ -1,0 +1,41 @@
+include(tools/render_bundle.cmake)
+include(FetchContent)
+foreach(package ZLIB BZIP2 PNG HARFBUZZ BROTLI)
+  set(FT_DISABLE_${package} ON CACHE BOOL "Use standalone FreeType" FORCE)
+endforeach()
+set(SKIP_INSTALL_ALL ON)
+set(BUILD_SHARED_LIBS OFF)
+FetchContent_Declare(Freetype URL https://codeload.github.com/freetype/freetype/tar.gz/refs/tags/VER-2-13-3
+  DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+  URL_HASH SHA256=BC5C898E4756D373E0D991BAB053036C5EB2AA7C0D5C67E8662DDC6DA40C4103)
+FetchContent_MakeAvailable(Freetype)
+if(NOT TARGET Freetype::Freetype)
+  add_library(Freetype::Freetype ALIAS freetype)
+endif()
+configure_file("${freetype_SOURCE_DIR}/docs/FTL.TXT" licenses/FreeType.txt COPYONLY)
+include(tools/ratex.cmake)
+add_executable(preview src/app/web_preview.c)
+target_include_directories(preview PRIVATE "${EDITOR_MERMAN_ROOT}/crates/merman-ffi/include" "${CMAKE_BINARY_DIR}")
+target_link_libraries(preview PRIVATE "${EDITOR_MERMAN_ARCHIVE}")
+target_compile_options(preview PRIVATE -fwasm-exceptions)
+target_compile_options(freetype PRIVATE -fwasm-exceptions)
+target_link_options(preview PRIVATE --no-entry -fwasm-exceptions -sMODULARIZE -sEXPORT_ES6
+  -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=8388608 -sENVIRONMENT=web -sDYNAMIC_EXECUTION=0
+  "-sEXPORTED_FUNCTIONS=_malloc,_free" "-sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString")
+xie_link_ratex(preview)
+foreach(name LICENSE-MIT LICENSE-APACHE)
+  configure_file("${EDITOR_MERMAN_ROOT}/${name}" licenses/merman-${name} COPYONLY)
+endforeach()
+find_program(PREVIEW_NODE node NO_CMAKE_FIND_ROOT_PATH REQUIRED)
+add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/preview.bin"
+  COMMAND "${PREVIEW_NODE}" -e "const fs=require('fs'),z=require('zlib');fs.writeFileSync('preview.bin',z.gzipSync(fs.readFileSync('preview.wasm'),{level:9}))"
+  DEPENDS preview
+  WORKING_DIRECTORY "${CMAKE_BINARY_DIR}" VERBATIM)
+add_custom_target(web_preview ALL DEPENDS "${CMAKE_BINARY_DIR}/preview.bin")
+file(GLOB_RECURSE notices LIST_DIRECTORIES false "${CMAKE_BINARY_DIR}/licenses/*")
+file(WRITE "${CMAKE_BINARY_DIR}/preview-notices.txt" "")
+foreach(notice IN LISTS notices)
+  file(RELATIVE_PATH name "${CMAKE_BINARY_DIR}/licenses" "${notice}")
+  file(READ "${notice}" content)
+  file(APPEND "${CMAKE_BINARY_DIR}/preview-notices.txt" "\n\n--- ${name} ---\n${content}")
+endforeach()

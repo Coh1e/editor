@@ -8,7 +8,7 @@ get_filename_component(dist "${dist}" ABSOLUTE)
 get_filename_component(consumer "${consumer}" ABSOLUTE)
 if(reuse_release)
   include("${CMAKE_CURRENT_LIST_DIR}/render_bundle.cmake")
-  set(XIE_RENDER_CACHE "${dist}/published")
+  set(EDITOR_RENDER_CACHE "${dist}/published")
   render_resolve("${triple}")
   get_filename_component(dist "${render_archive}" DIRECTORY)
 endif()
@@ -67,9 +67,9 @@ if(NOT EXISTS "${consumer}/CMakeCache.txt")
   endif()
 endif()
 execute_process(COMMAND ${configure} -S "${CMAKE_CURRENT_LIST_DIR}/.." -B "${consumer}"
-  -DCMAKE_BUILD_TYPE=Release -DXIE_DESKTOP=ON -DXIE_PREBUILT=ON -DXIE_RENDER_BUNDLE:FILEPATH=
-  "-DXIE_RELEASE_VERSION=${app_version}"
-  "-DXIE_RENDER_URL=${mirror}" "-DXIE_RENDER_CACHE:PATH=${cache}" -DXIE_RENDER_SHA256:STRING=
+  -DCMAKE_BUILD_TYPE=Release -DEDITOR_DESKTOP=ON -DEDITOR_PREBUILT=ON -DEDITOR_RENDER_BUNDLE:FILEPATH=
+  "-DEDITOR_RELEASE_VERSION=${app_version}"
+  "-DEDITOR_RENDER_URL=${mirror}" "-DEDITOR_RENDER_CACHE:PATH=${cache}" -DEDITOR_RENDER_SHA256:STRING=
   COMMAND_ERROR_IS_FATAL ANY)
 set(cached "${cache}/${render_name}/${render_name}.tar.gz")
 file(SHA256 "${cached}" actual)
@@ -79,6 +79,10 @@ endif()
 set(build "${CMAKE_COMMAND}" --build "${consumer}")
 set(test "${CMAKE_CTEST_COMMAND}" --test-dir "${consumer}" --no-tests=error --output-on-failure)
 if(triple MATCHES "^wasm32-")
+  # Build the shipped browser host separately from the SDL compatibility probes.
+  execute_process(COMMAND ${configure} -S "${CMAKE_CURRENT_LIST_DIR}/.." -B "${consumer}/web"
+    -DEDITOR_WEB=ON "-DEDITOR_RENDER_BUNDLE=${cached}" COMMAND_ERROR_IS_FATAL ANY)
+  execute_process(COMMAND "${CMAKE_COMMAND}" --build "${consumer}/web" --parallel 2 COMMAND_ERROR_IS_FATAL ANY)
   execute_process(COMMAND ${build} --parallel 2 COMMAND_ERROR_IS_FATAL ANY)
   # Build the browser probes here as well. The dedicated workflow step runs
   # them on the browser host, which may differ from the SDK host locally.
@@ -86,11 +90,7 @@ if(triple MATCHES "^wasm32-")
     COMMAND_ERROR_IS_FATAL ANY)
   execute_process(COMMAND ${test} -E "^render-bundle$" COMMAND_ERROR_IS_FATAL ANY)
 else()
-  execute_process(COMMAND ${build} --parallel 3 --target xie-desktop xie-reader xie-tui
-    test_tui test_syntax test_catalog_search test_reader test_edit test_view test_vim
-    COMMAND_ERROR_IS_FATAL ANY)
-  execute_process(COMMAND ${build} --target tui-chart-gallery COMMAND_ERROR_IS_FATAL ANY)
-  execute_process(COMMAND ${test} -R "^(desktop-.*|tui-formula|tui-lazy|tui-missing|syntax|portable-xie-.*|catalog-search|reader|reader-export|tui-export|edit|view|vim)$"
-    COMMAND_ERROR_IS_FATAL ANY)
+  execute_process(COMMAND ${build} --parallel 3 --target editor-desktop test_catalog_search test_reader test_edit test_view test_vim test_session test_markdown_tools COMMAND_ERROR_IS_FATAL ANY)
+  execute_process(COMMAND ${test} -R "^(desktop-.*|catalog-search|reader|edit|view|vim|session|editor_tools)$" COMMAND_ERROR_IS_FATAL ANY)
 endif()
 execute_process(COMMAND ${test} -R "^render-bundle$" COMMAND_ERROR_IS_FATAL ANY)

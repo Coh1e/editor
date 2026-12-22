@@ -24,9 +24,9 @@ jobs:
         # major version disagrees about unchanged files and would red the gate.
         run: pip install "clang-format==23.1.1"
 
-      - name: Configure SDL editor alongside terminal and reader
+      - name: Configure the optional SDL desktop host
         shell: pwsh
-        run: cmake --preset default -DXIE_DESKTOP=ON
+        run: cmake --preset default -DEDITOR_DESKTOP=ON
 
       - name: Check
         shell: pwsh
@@ -34,11 +34,8 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: 3
         run: ./tools/check.ps1
 
-      - name: Check editor, reader and terminal integration
-        run: ctest --test-dir build --no-tests=error --output-on-failure
-
-      - name: Exercise terminal editing, undo and indexing
-        run: cmake --build build --target tui-fuzz-check
+      - name: Check editor, document tools and desktop integration
+        run: ctest --test-dir build/editor-native --no-tests=error --output-on-failure
 
   macos:
     name: macOS ${{ matrix.arch }} native
@@ -58,19 +55,17 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Configure native TUI, reader and SDL editor
+      - name: Configure native editor and SDL host
         env:
           ARCH: ${{ matrix.arch }}
         run: |
           test "$(uname -m)" = "$ARCH"
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DXIE_DESKTOP=ON \
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DEDITOR_DESKTOP=ON \
             -DCMAKE_OSX_ARCHITECTURES="$ARCH"
       - name: Build
         run: cmake --build build --parallel 3
       - name: Exercise registration and immediate writes on Intel
         if: matrix.arch == 'x86_64'
         run: cmake --build build --target watch-stress
-      - name: Check binaries, PTY and headless SDL
+      - name: Check libraries and headless SDL
         run: ctest --test-dir build --no-tests=error --output-on-failure
-      - name: Exercise editing, undo and indexing
-        run: cmake --build build --target tui-fuzz-check

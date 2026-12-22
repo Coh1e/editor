@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'unsafe-inline'; img-src blob:; base-uri 'none'">
+<title>editor</title>
+<style>
+body{max-width:920px;margin:auto;padding:24px;color:#1f2328;font:16px/1.55 system-ui;overflow-wrap:anywhere}
+header{display:flex;align-items:center;gap:1em;font:15px monospace;border-bottom:1px solid #d1d9e0;padding-bottom:14px}
+strong#file{flex:1}button{background:none;border:0;font:inherit;cursor:pointer}button,a{color:#0969da}
+h1,h2{border-bottom:1px solid #d1d9e0;padding-bottom:.3em;line-height:1.25}
+blockquote{color:#59636e;border-left:4px solid #d1d9e0;padding-left:1em;margin-left:0}
+pre,code{background:#f6f8fa;border-radius:6px;font:14px/1.5 monospace}code{padding:.15em .35em}
+pre{padding:16px;overflow:auto}pre code{padding:0}img{max-width:100%}table{border-collapse:collapse;display:block;overflow:auto}
+th,td{border:1px solid #d1d9e0;padding:6px 13px}tr:nth-child(even){background:#f6f8fa}
+.keyword{color:#cf222e}output{color:#953800}button:disabled{color:gray}
+body{padding:12px clamp(12px,4vw,32px) 112px;font:18px/1.8 Georgia,serif;max-width:42em}
+header{flex-wrap:wrap;gap:10px}
+button{text-decoration:underline;text-underline-offset:3px;min-height:40px}
+footer{position:fixed;inset:auto 0 0;background:Canvas;color:CanvasText;border-top:1px solid #bbc7d9;padding:0 3%;display:flex;justify-content:space-between;gap:0 6px;align-items:center;flex-wrap:wrap;font:14px Consolas,monospace}
+footer button{padding:0 2px;min-height:44px}
+#outline{border:1px solid #bbc7d9;max-width:85vw;max-height:75vh;overflow:auto}
+#outline button{display:block;text-align:left}
+#keys{min-width:32px;font-weight:bold}
+#outline .keyrow{display:grid;grid-template-columns:6em 1fr;gap:12px;padding:9px 4px;border-bottom:1px solid #bbc7d9}
+#outline .keyrow:first-of-type{font-weight:bold}
+#plain{font-family:Consolas,monospace;background:none;padding:0;line-height:1.68}
+#sound{display:flex;align-items:center;gap:12px;max-width:46%}
+#sound button:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sound button{flex:none}#sound button:first-child{flex:1}
+@media(max-width:720px){#sound:not(:empty){border-top:1px solid #bbc7d9;min-width:100%}#sound button:first-child{text-align:left}footer{font-size:13px;padding:0 2%}}
+header{flex-wrap:wrap;gap:.5em}
+textarea{display:block;box-sizing:border-box;width:100%;min-height:3em;resize:vertical;padding:.6em;
+font:inherit;line-height:1.6;border:1px solid #8ab6e7;border-radius:5px;background:#f6faff;color:inherit}
+#plain textarea{font:inherit;min-height:60vh;white-space:inherit}
+output{color:#785200}button:disabled{color:#657080;cursor:default}
+#tabs{display:flex;overflow:auto;gap:6px;margin-top:8px}
+#tabs button{white-space:nowrap;padding:4px 8px;border-radius:4px}
+#tabs [aria-current=true]{background:#e4efff;color:#183c77}
+#search{flex-wrap:wrap;gap:.5em}#search:not([hidden]){display:flex}
+#search input{max-width:42%;padding:4px}
+#grid{max-width:90vw;max-height:80vh;border:1px solid #bbc7d9}
+#grid input{font:inherit;width:12em}
+#grid button{padding:.6em}
+#notes{width:min(90vw,36em);border:1px solid #bbc7d9;max-height:70vh}
+#notes input{padding:.5em;font:inherit;max-width:90%}
+#matches button{display:block;text-align:left;width:100%}
+#matches.relations{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:1em}
+#matches.relations button{overflow-wrap:anywhere;text-align:center}
+#matches.relations strong{padding:.7em;background:#edf4ff;overflow-wrap:anywhere}
+:root[data-theme=dark]{filter:invert(1) hue-rotate(180deg);background:white}
+:root[data-theme=dark] img:not(.diagram){filter:invert(1) hue-rotate(180deg)}
+x-equation canvas{vertical-align:middle}
+x-equation[type=display],.formula,.diagram{display:block;text-align:center;margin:1em auto;max-width:100%}
+#settings{padding:.5em 0;font:14px/2 system-ui}
+header{position:sticky;top:0;z-index:3;background:white;padding:4px 0}
+header strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:6em}
+main>*{scroll-margin:80px 0}
+main[data-view=live] textarea{background:transparent;border:0;outline:0;border-radius:0;
+padding:0;line-height:inherit;min-height:1.8em;resize:none;overflow:hidden;box-shadow:-2px 0 #85ace4}
+main[data-view=live] textarea:focus{box-shadow:-2px 0 #2469bf}
+main[data-view=live] :is(h1,h2,h3,h4,h5,h6) textarea{font:inherit;min-height:1.3em}
+.frontmatter{border:1px solid #ced8e4;border-radius:6px;padding:.6em 1em;margin:1em 0;font:15px/1.65 Consolas,monospace}
+.frontmatter strong{color:#52667d;font:600 13px/1.6 system-ui}
+.frontmatter pre{margin:.4em 0 0;padding:0;background:none;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.frontmatter b{color:#175789}
+.frontmatter:has(textarea){border:0;padding:0}
+li:has(>textarea)::marker{color:transparent}
+#view{font-weight:bold;text-decoration:none}
+main canvas{max-width:100%;height:auto}
+footer[hidden]{display:none}
+#plain.colored{position:relative}
+#plain.numbered{position:relative}
+#plain.numbered textarea,#plain.numbered .tokens{padding-left:var(--gutter)}
+#plain .numbers{position:absolute;z-index:1;pointer-events:none;white-space:pre;color:#67788a;
+background:Canvas;width:calc(var(--gutter) - 1ch);padding:.6em 0;border-top:1px solid transparent;text-align:right}
+#plain.colored textarea,#plain .tokens{box-sizing:border-box;margin:0;padding:.6em;border:1px solid transparent;
+width:100%;font:inherit;white-space:inherit;overflow-wrap:break-word;tab-size:4;overflow:hidden}
+#plain .tokens{position:absolute;inset:0;pointer-events:none}
+#plain.colored textarea{position:relative;background:transparent;color:transparent;caret-color:#152c47;resize:none}
+#plain.colored textarea:focus{outline:1px solid #85ace4;outline-offset:-1px}
+#plain.colored textarea::selection{background:#88bcff66;color:transparent}
+#plain .comment{color:#62726a}#plain .literal{color:#086438}#plain .field{color:#1555a2}
+#plain .constant{color:#933784}
+@media(forced-colors:active){#plain .tokens{display:none}#plain.colored textarea{color:CanvasText}}
+</style>
+<header><strong id="file">editor</strong><button id="open">Open</button>
+<button id="create">New</button>
+<button id="folder">Notes</button>
+<button id="options" aria-label="Settings">⚙</button>
+<button id="mode" hidden>Preview</button><button id="vim" hidden>Vim</button><button id="save" hidden>Save</button>
+<button id="copy" hidden>Download copy</button></header>
+<button id="discard" hidden>Discard temporary edits</button>
+<input type="file" hidden>
+<nav id="tabs"></nav>
+<div id="settings" hidden>
+<label><input type="checkbox" id="dark"><span></span></label>
+<label><input type="checkbox" id="rich"><span></span></label>
+<button id="line">Go to line</button><button id="return">Back</button>
+<button id="restore">Restore tabs</button>
+<button id="saveAs">Save as</button><button id="clipCopy">Copy</button><button id="clipPaste">Paste</button>
+</div>
+<form id="search" hidden><input id="query" required><input id="replacement">
+<button id="back" type="button">↑</button><button type="submit">↓</button>
+<button id="replace" type="button">Replace</button>
+<button id="dismiss" type="button">×</button></form>
+<output role="status"></output><main></main>
+<dialog id="outline"></dialog>
+<dialog id="grid"></dialog>
+<dialog id="notes"><input id="filter" type="search">
+<button id="content">Text</button><button id="incoming">Backlinks</button>
+<button id="graph">Graph</button>
+<button id="exitNotes">×</button><div id="matches"></div></dialog>
+<footer hidden><button id="view"></button><button id="toc">Contents</button><label id="wrapLabel"><input id="wrap" type="checkbox"><span></span></label><span><button id="less">A−</button> <span id="size"></span> <button id="more">A+</button></span><button id="source" disabled>Source</button><button id="keys">?</button><div id="sound"></div></footer>
+<script type="module" src="editor.js"></script>
+</html>

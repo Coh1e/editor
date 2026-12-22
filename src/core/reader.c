@@ -782,3 +782,49 @@ int reader_index(ReaderOutline *out, const char *src, size_t len, ReaderVisit li
 {
     return build_outline(out, src, len, links, context, READER_DIALECT | MD_FLAG_WIKILINKS, NULL);
 }
+
+typedef struct {
+    ReaderOutline outline;
+    ReaderResolve resolve;
+    ReaderVisit broken;
+    void *context;
+} LinkCheck;
+
+static int check_target(ReaderKind kind, size_t offset, unsigned level, const char *text,
+                        size_t len, void *context)
+{
+    LinkCheck *check = context;
+    if (kind == READER_HEADING || !len) return 0;
+    char *target = reader_target(text, len);
+    if (!target) return -1;
+    int bad = 0;
+    if (target[0] == '#' && target[1]) {
+        char *id = target + 1;
+        bad = 1;
+        if (!reader_decode(id)) {
+            reader_slug(id);
+            for (size_t i = 0; i < check->outline.count; i++) {
+                if (!strcmp(check->outline.items[i].id, id)) {
+                    bad = 0;
+                    break;
+                }
+            }
+        }
+    } else if (*target && strcmp(target, "#") && check->resolve) {
+        bad = check->resolve(target, kind == READER_WIKI, check->context);
+    }
+    free(target);
+    if (bad < 0) return -1;
+    return bad ? check->broken(kind, offset, level, text, len, check->context) : 0;
+}
+
+int reader_check_links(const char *src, size_t len, ReaderResolve resolve, ReaderVisit broken,
+                       void *context)
+{
+    LinkCheck check = {.resolve = resolve, .broken = broken, .context = context};
+    if (!broken) return -1;
+    int rc = reader_index(&check.outline, src, len, NULL, NULL);
+    if (!rc) rc = reader_visit(src, len, check_target, &check);
+    reader_outline_free(&check.outline);
+    return rc;
+}

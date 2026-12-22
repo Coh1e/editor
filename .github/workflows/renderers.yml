@@ -177,7 +177,7 @@ jobs:
       - name: Rehearse first download and offline reuse against the merged files
         env:
           RECEIPTS: ${{ steps.check.outputs.receipts }}
-        run: cmake "-Dpublished=$RECEIPTS" "-DXIE_RENDER_URL=file://$GITHUB_WORKSPACE/dist" -P tools/render_ci.cmake
+        run: cmake "-Dpublished=$RECEIPTS" "-DEDITOR_RENDER_URL=file://$GITHUB_WORKSPACE/dist" -P tools/render_ci.cmake
       - id: assets
         working-directory: dist
         shell: bash
