@@ -7,7 +7,7 @@
 - [x] 对照旧前端，保留网页编辑功能和原生库接口。终端专用交互不再提供。
 - [x] 验证混合编辑、文档头、跨段替换、撤销、表格和 Wiki 补全。快速重开笔记窗口时忽略上一轮延迟的关闭事件。
 - [x] 两个入口和保存通过 Chrome、Edge 回归。Windows 系统拼音选词、取消与退格、授权写回和从磁盘重开通过。Linux Chrome 通过 GTK Unicode 输入、退格和取消，未测 Linux 拼音候选。
-- [x] 核对文档工具、跨标签寄存器、命名写入、查找和导航、离线会话恢复。Windows 含 SDL 宿主构建 CTest 27/27，基础原生构建 8/8，Emscripten 核心 6/6。
+- [x] 核对文档工具、跨标签寄存器、命名写入、查找和导航、离线会话恢复。Windows 含 SDL 宿主构建 CTest 27/27，基础原生构建 8/8，Emscripten 核心 6/6。桌面标签筛选对完整路径做模糊匹配，macOS runner 目录也能匹配 UNTITLED。Windows SDL 在普通目录和模拟 runner 路径下均通过 desktop-tabs。
 - [x] 移除 TUI 和 CLI 入口，仓库改为 Coh1e/editor。组合站点、离线重启、便携 EXE 和 ZIP 验证通过。EXE 服务实测 /editor/ 返回 200，/xie/ 返回 404。代码尚未发布。后续发布须将 Explorer 的 EDITOR_SHA 指向已推送并验证的提交。
 
 ## 历史版本

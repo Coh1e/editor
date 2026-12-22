@@ -5805,31 +5805,41 @@ static bool smoke_filtered_tabs(Desktop *d, Tab *a, Tab *b, Tab *c)
     input.text.text = "周划";
     if (!event(d, &input) || !paint(d) || !d->picker || d->picker_count != 1 ||
         d->tabs[d->picker_rows[0]] != b)
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_Event click = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN};
     SDL_Rect box = picker_box(d);
     click.button.x = (float)(box.x + 30);
     click.button.y = (float)(box.y + 48);
-    if (!event(d, &click) || d->picker || d->tab != b || !visit(d, a)) return false;
+    if (!event(d, &click) || d->picker || d->tab != b || !visit(d, a))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, picker);
     input.text.text = "x";
     if (!event(d, &input) || !paint(d) || strcmp(d->panel_query.data, "x") || d->ntabs != 3)
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     input.text.text = "未命中";
     if (!event(d, &input) || !paint(d) || d->picker_count || !event(d, &close) || d->ntabs != 3 ||
         d->tab != a || !d->picker)
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_Event back = {.key = {.type = SDL_EVENT_KEY_DOWN, .key = SDLK_BACKSPACE}};
     SDL_Event clear = {.key = {.type = SDL_EVENT_KEY_DOWN, .key = SDLK_U, .mod = SDL_KMOD_CTRL}};
-    if (!event(d, &back) || strcmp(d->panel_query.data, "x未命") || !event(d, &clear)) return false;
+    if (!event(d, &back) || strcmp(d->panel_query.data, "x未命") || !event(d, &clear))
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     input.text.text = "UNTITLED";
-    if (!event(d, &input) || !paint(d) || d->picker_count != 1 || d->tabs[d->picker_rows[0]] != c ||
-        !event(d, &close) || !paint(d) || d->picker_count || !d->picker || d->tab != a ||
+    /* A checkout path such as /Users/runner/work/editor/editor/build/tab-fixtures
+       can also fuzzy-match UNTITLED. The new tab is last in opening order. */
+    size_t named = (catalog_match(a->path, input.text.text) >= 0) +
+                   (catalog_match(b->path, input.text.text) >= 0);
+    SDL_Event end = {.key = {.type = SDL_EVENT_KEY_DOWN, .key = SDLK_END}};
+    if (!event(d, &input) || !paint(d) || d->picker_count != named + 1 || !event(d, &end) ||
+        d->picked_tab != named || d->tabs[d->picker_rows[d->picked_tab]] != c)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (!event(d, &close) || !paint(d) || d->picker_count != named || !d->picker || d->tab != a ||
         strcmp(d->panel_query.data, "UNTITLED"))
-        return false;
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     SDL_Event cancel = {.key = {.type = SDL_EVENT_KEY_DOWN, .key = SDLK_ESCAPE}};
-    if (!event(d, &cancel) || d->picker || d->panel_query.len) return false;
-    return d->ntabs == 2 && d->tab == a;
+    if (!event(d, &cancel) || d->picker || d->panel_query.len)
+        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    return (d->ntabs == 2 && d->tab == a) || SDL_SetError("%s:%d check failed", __func__, __LINE__);
 }
 
 static bool discard_first_only(Desktop *d)
@@ -5911,8 +5921,8 @@ static bool smoke_tabs(Desktop *d)
     key(d, (SDL_KeyboardEvent){.key = SDLK_Z, .mod = SDL_KMOD_CTRL});
     if (!xie_undo_clean(&a->doc.history) || xie_undo_clean(&b->doc.history))
         return SDL_SetError("%s:%d check failed", __func__, __LINE__);
-    if (!smoke_filtered_tabs(d, a, b, c) || !open_doc(d, NULL))
-        return SDL_SetError("%s:%d check failed", __func__, __LINE__);
+    if (!smoke_filtered_tabs(d, a, b, c)) return false;
+    if (!open_doc(d, NULL)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     c = d->tab;
     if (!visit(d, a)) return SDL_SetError("%s:%d check failed", __func__, __LINE__);
     key(d, (SDL_KeyboardEvent){.key = SDLK_TAB, .mod = SDL_KMOD_CTRL | SDL_KMOD_SHIFT});
