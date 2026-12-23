@@ -139,14 +139,14 @@ jobs:
         if: inputs.reuse_release && inputs.app_version != ''
         shell: bash
         run: cmake "-Dversion=$APP_VERSION" "-Dtriple=$TRIPLE" -Dconsumer=consumer -P tools/package_app.cmake
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: inputs.reuse_release && inputs.app_version != ''
         with:
           name: app-${{ matrix.target }}
           path: packages/*
           if-no-files-found: error
           compression-level: 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: inputs.reuse_release == false
         with:
           name: render-${{ matrix.target }}
@@ -187,7 +187,7 @@ jobs:
           test "${#files[@]}" -eq 12
           digest=$(sha256sum "${files[@]}" | sha256sum | cut -c1-64)
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: verified-renderers
           path: |
